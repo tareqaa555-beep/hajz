@@ -25,11 +25,19 @@ const QRCode = require('qrcode');
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const RESERVED = new Set(['admin', 'e', 'api', 'b', 'hub', 'uploads', 'www', 'app', 'mail', 'static', 'cdn', 'ftp', 'ns1', 'ns2', 'central', 'join']);
-const CITY_TYPES = ['barber', 'salon', 'clinic', 'coach', 'other'];
-const TYPE_LABELS = { barber: 'حلاق', salon: 'صالون تجميل', clinic: 'عيادة', coach: 'مدرب / كوتش', other: 'خدمات أخرى' };
+const CITY_TYPES = ['men_salon', 'women_salon', 'dental_clinic', 'doctor_clinic', 'park_chalet', 'hotel', 'travel_tourism', 'transport', 'coach', 'other'];
+const TYPE_LABELS = { men_salon: 'صالون تجميل رجالي', women_salon: 'صالون تجميل نسائي', dental_clinic: 'عيادة أسنان', doctor_clinic: 'عيادة أطباء', park_chalet: 'منتزه وشاليهات', hotel: 'فندق', travel_tourism: 'مكتب سفريات وسياحة', transport: 'خدمات نقل', coach: 'مدرب / كوتش', other: 'خدمات أخرى' };
+const LEGACY_TYPE_ALIASES = { barber: 'men_salon', salon: 'women_salon', clinic: 'doctor_clinic' };
+const normalizeEntityType = (raw) => { const t = String(raw || '').trim(); if (CITY_TYPES.includes(t)) return t; return LEGACY_TYPE_ALIASES[t] || null; };
 const SECTIONS = [
-  { key: 'salons', title: 'الصالونات', types: ['barber', 'salon'], hint: 'قص شعر · تهذيب ذقن', icon: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.2 7.8 20 19M8.2 16.2 20 5"/>' },
-  { key: 'clinics', title: 'العيادات', types: ['clinic'], hint: 'معاينة · تنظيف وتلميع', icon: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>' },
+  { key: 'men_salon', title: 'صالونات تجميل رجالي', types: ['men_salon'], hint: 'قص شعر · تهذيب ذقن', icon: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.2 7.8 20 19M8.2 16.2 20 5"/>' },
+  { key: 'women_salon', title: 'صالونات تجميل نسائي', types: ['women_salon'], hint: 'سشوار · صبغة شعر', icon: '<path d="M12 4l1.8 4.2L18 10l-4.2 1.8L12 16l-1.8-4.2L6 10l4.2-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>' },
+  { key: 'dental_clinic', title: 'عيادات أسنان', types: ['dental_clinic'], hint: 'معاينة · تنظيف وتلميع', icon: '<path d="M7 4C4.8 4 3.5 6 3.8 8.2c.2 1.6.8 2.3 1 3.8.3 2 .6 6 2.2 6 1.4 0 1.2-3.2 3-3.2s1.6 3.2 3 3.2c1.6 0 1.9-4 2.2-6 .2-1.5.8-2.2 1-3.8C16.5 6 15.2 4 13 4c-.9 0-1.4.4-3 .4S7.9 4 7 4z"/>' },
+  { key: 'doctor_clinic', title: 'عيادات أطباء', types: ['doctor_clinic'], hint: 'معاينة عامة · متابعة', icon: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>' },
+  { key: 'park_chalet', title: 'منتزهات وشاليهات', types: ['park_chalet'], hint: 'شاليه ليوم كامل · جلسة عائلية', icon: '<path d="M12 3 7 10h3l-4 6h12l-4-6h3z"/><path d="M12 16v5M8 21h8"/>' },
+  { key: 'hotel', title: 'فنادق', types: ['hotel'], hint: 'غرفة مفردة · جناح عائلي', icon: '<rect x="5" y="3" width="10" height="18" rx="1.5"/><path d="M15 9h4v12M9 7h2M9 11h2M9 15h2"/>' },
+  { key: 'travel_tourism', title: 'مكاتب سفريات وسياحة', types: ['travel_tourism'], hint: 'استشارة سفر · برنامج رحلة', icon: '<path d="M10.5 13.5 3 11l1.5-1 6.5.5L14 4c.8-.8 2-.8 2.5-.3.5.5.5 1.7-.3 2.5l-6.5 3 .5 6.5-1 1.5z"/><path d="M3 21c3-2 6-2 9 0s6 2 9 0"/>' },
+  { key: 'transport', title: 'خدمات نقل', types: ['transport'], hint: 'نقل بين المحافظات · نقل بضائع', icon: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M3 12h18M7 21v-4M17 21v-4"/><circle cx="7.5" cy="14.5" r=".6"/><circle cx="16.5" cy="14.5" r=".6"/>' },
   { key: 'training', title: 'مراكز التدريب', types: ['coach'], hint: 'جلسة تعارف · تدريب شخصي', icon: '<path d="M7 7v10M17 7v10M4 10v4M20 10v4M7 12h10"/>' },
   { key: 'other', title: 'خدمات أخرى', types: ['other'], hint: 'استشارة · جلسة كاملة', icon: '<path d="M4 8h2.6l1.8-2.4h7.2L17.4 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/>' },
 ];
@@ -133,7 +141,7 @@ function createUnifiedApp(o = {}) {
     const businessName = clean(b.businessName, 80);
     const requesterName = clean(b.requesterName, 80);
     const city = clean(b.city, 120);
-    const type = clean(b.type, 20);
+    const type = normalizeEntityType(clean(b.type, 20));
     const services = clean(b.services, 300);
     const notes = clean(b.notes, 500);
     const whatsapp = clean(b.whatsapp, 40).replace(/[\s()-]/g, '');
@@ -254,13 +262,15 @@ function createUnifiedApp(o = {}) {
       const legacy = readJson(legacyDb) || {};
       const s = legacy.settings || {};
       const nameStr = String(s.name || '');
-      const type = /عيادة|clinic|dental|أسنان/i.test(nameStr)
-        ? 'clinic'
-        : /تدريب|coach|training|مدرب/i.test(nameStr)
-          ? 'coach'
-          : /صالون تجميل|صالون نسائي|salon/i.test(nameStr)
-            ? 'salon'
-            : 'barber';
+      const type = /أسنان|dental/i.test(nameStr)
+        ? 'dental_clinic'
+        : /عيادة|clinic/i.test(nameStr)
+          ? 'doctor_clinic'
+          : /تدريب|coach|training|مدرب/i.test(nameStr)
+            ? 'coach'
+            : /صالون نسائي|salon نسائي/i.test(nameStr)
+              ? 'women_salon'
+              : 'men_salon';
       const id = 'salon-abood';
       const tenantDir = path.join(tenantsDir, id);
       fs.mkdirSync(path.join(tenantDir, 'uploads'), { recursive: true });
@@ -290,14 +300,35 @@ function createUnifiedApp(o = {}) {
   }
   const storeFor = (entity) => appFor(entity).locals.store;
 
+  // ---------- section taxonomy migration (idempotent, registry-level) ----------
+  const SLUG_TYPE_OVERRIDES = { 'salon-abood': 'men_salon', 'salon-tajribi': 'women_salon', 'clinic-tajribi': 'dental_clinic' };
+  let taxonomyChanged = false;
+  for (const entity of db.entities) {
+    const next = SLUG_TYPE_OVERRIDES[entity.slug] || normalizeEntityType(entity.type);
+    if (next && next !== entity.type) {
+      entity.type = next;
+      taxonomyChanged = true;
+      try {
+        const st = storeFor(entity);
+        if (st && st.settings && Object.prototype.hasOwnProperty.call(st.settings, 'type') && st.settings.type !== next) st.updateSettings({ type: next });
+      } catch { /* tenant settings untouched when no type mirror exists */ }
+    }
+  }
+  if (taxonomyChanged) save();
+
   // ---------- clearly fictional demo entities (one per section) ----------
   // Seeded in base data, never through a live login. Their dashboard
   // password is random and discarded, so nobody can sign in until the
   // owner sets a password from the central panel.
   if (seedDemo) {
     const demos = [
-      { slug: 'salon-tajribi', name: 'صالون تجريبي للعناية', type: 'salon', extraStaff: null },
-      { slug: 'clinic-tajribi', name: 'عيادة أسنان تجريبية', type: 'clinic', extraStaff: null },
+      { slug: 'salon-tajribi', name: 'صالون تجريبي للعناية', type: 'women_salon', extraStaff: null },
+      { slug: 'clinic-tajribi', name: 'عيادة أسنان تجريبية', type: 'dental_clinic', extraStaff: null },
+      { slug: 'doctor-tajribi', name: 'عيادة أطباء تجريبية', type: 'doctor_clinic', extraStaff: null },
+      { slug: 'park-tajribi', name: 'منتزه وشاليهات تجريبي', type: 'park_chalet', extraStaff: null },
+      { slug: 'hotel-tajribi', name: 'فندق تجريبي', type: 'hotel', extraStaff: null },
+      { slug: 'travel-tajribi', name: 'مكتب سفريات وسياحة تجريبي', type: 'travel_tourism', extraStaff: null },
+      { slug: 'transport-tajribi', name: 'خدمات نقل تجريبية', type: 'transport', extraStaff: null },
       { slug: 'training-tajribi', name: 'مركز تدريب تجريبي', type: 'coach', extraStaff: { name: 'مدرب تجريبي', title: 'مدرب لياقة' } },
       { slug: 'other-tajribi', name: 'استوديو تصوير تجريبي', type: 'other', extraStaff: { name: 'مصور تجريبي', title: 'تصوير مناسبات' } },
     ];
@@ -379,7 +410,7 @@ function createUnifiedApp(o = {}) {
     for (const v of views) v.qrSvg = await qrSvgFor(absoluteUrl(v.url));
     const cities = [...new Set(views.map((v) => v.city).filter(Boolean))];
     const bySection = SECTIONS.map((sec) => ({ sec, items: views.filter((v) => v.section.key === sec.key) })).filter((g) => g.items.length);
-    const chips = [{ key: 'all', title: 'الكل' }, ...SECTIONS.map((s) => ({ key: s.key, title: s.title }))];
+    const chips = [{ key: 'all', title: 'الكل' }, ...bySection.map((g) => ({ key: g.sec.key, title: g.sec.title }))];
     const viewsSorted = views.map((v, i) => ({ v, i }))
       .sort((x, y) => ((y.v.open ? 1 : 0) - (x.v.open ? 1 : 0)) || (x.i - y.i))
       .map((x) => x.v);
@@ -422,7 +453,7 @@ function createUnifiedApp(o = {}) {
         : `<a class="slide-cta" href="${esc(slideHref(slide.target))}">${ctaLabel}</a>`;
       const img = slide.imageUrl && String(slide.imageUrl).startsWith('https://')
         ? `<img class="slide-img" src="${esc(slide.imageUrl)}" alt="" loading="lazy">` : '';
-      return `<div class="slide" data-slide aria-hidden="true"><span class="slide-text"><span class="slide-badge">${esc(badge)}</span><b class="slide-title">${esc(slide.title || '')}</b><small class="slide-sub">${esc(slide.subtitle || '')}</small></span>${cta}${img}</div>`;
+      return `<div class="slide" data-slide aria-hidden="true"><span class="slide-deco" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${slide.kind === 'ad' ? '<path d="m3 11 18-6v12L3 13z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>' : '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/>'}</svg></span><span class="slide-text"><span class="slide-badge">${esc(badge)}</span><b class="slide-title">${esc(slide.title || '')}</b><small class="slide-sub">${esc(slide.subtitle || '')}</small></span>${cta}${img}</div>`;
     }
     function sliderUnitHtml(kind, label, slides) {
       if (!slides.length) return '';
@@ -434,9 +465,9 @@ function createUnifiedApp(o = {}) {
     const promoUnitHtml = sliderUnitHtml('promo', 'عروض حجز', promoSlides);
     const adsUnitHtml = sliderUnitHtml('ads', 'إعلانات حجز', adSlidesRender);
     const statsHtml = `<div class="stats-strip" data-home-only aria-label="أرقام حجز الحقيقية">
-<button type="button" class="stat" data-stat-total aria-label="كل الجهات، ${totalEntities} جهة"><b data-stat-total-value>${totalEntities}</b><span>جهة</span></button>
-<button type="button" class="stat" data-stat-cats aria-label="الأقسام، ${categoryCount} أقسام"><b data-stat-cats-value>${categoryCount}</b><span>أقسام</span></button>
-<button type="button" class="stat" data-stat-open aria-label="مفتوح ذلحين، ${openCount} جهة"><b data-stat-open-value>${openCount}</b><span>مفتوح ذلحين</span></button>
+<button type="button" class="stat" data-stat-total aria-pressed="true" aria-label="كل الجهات، ${totalEntities} جهة"><b data-stat-total-value>${totalEntities}</b><span>جهة</span></button>
+${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat" data-stat-cat="${esc(sec.key)}" aria-pressed="false" aria-label="${esc(sec.title)}، ${esc(countLabel(items.length))}"><b data-stat-cat-value="${esc(sec.key)}">${items.length}</b><span>${esc(sec.title)}</span></button>`).join('')}
+<button type="button" class="stat" data-stat-open aria-pressed="false" aria-label="مفتوح ذلحين، ${openCount} جهة"><b data-stat-open-value>${openCount}</b><span>مفتوح ذلحين</span></button>
 </div>`;
     return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -452,16 +483,15 @@ function createUnifiedApp(o = {}) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
-*{box-sizing:border-box}:root{--hajz-grad:linear-gradient(135deg,#FF8A3D,#C2451E);--hajz-grad-text:linear-gradient(135deg,#B95418,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
+*{box-sizing:border-box}:root{--hajz-teal:#0F766E;--hajz-grad:linear-gradient(135deg,#0F766E,#FF8A3D 55%,#C2451E);--hajz-grad-text:linear-gradient(135deg,#0B5E57,#B95418 55%,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
 .wrap{max-width:860px;margin:0 auto;padding:12px 16px calc(132px + env(safe-area-inset-bottom))}
-.topbar{position:sticky;top:0;z-index:50;height:64px;display:flex;align-items:center;gap:10px;padding:0 14px;margin:0 -4px 10px;border-radius:20px;background:rgba(250,246,242,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(90,45,20,.07);transition:box-shadow .2s ease}.topbar.scrolled{box-shadow:0 10px 26px rgba(90,45,20,.14)}.brand{display:flex;align-items:center;gap:10px;flex:0 0 auto}.brand-logo{width:40px;height:40px;border-radius:12px;display:block}.brand-name{font-size:22px;font-weight:800;color:#C2451E;line-height:1.1}.sub{margin:0;color:#7a6a61;font-size:13.5px;line-height:1.45;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s ease,max-width .2s ease,margin .2s ease}.topbar.scrolled .sub{opacity:0;max-width:0;margin-inline-start:0}@media (prefers-reduced-motion: reduce){.topbar,.sub{transition:none!important}}
-.filters{position:sticky;top:72px;z-index:40;margin:4px 0 6px;padding:10px;border-radius:24px;background:rgba(250,246,242,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(90,45,20,.08);scroll-margin-top:12px}
-.controls{margin:4px 0 6px;padding:6px 10px 10px;border-radius:24px;background:rgba(255,255,255,.72);border:1.5px solid #f0e2d3}
-.search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#8a7768;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(90,45,20,.05)}.clear-search{position:absolute;inset-inline-end:8px;width:40px;height:40px;border-radius:999px;border:0;background:#fff1e5;color:#8a4a2b;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
-.chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:10px 12px 4px;padding-inline:12px;scroll-padding-inline:12px;mask-image:linear-gradient(to left,#000 88%,transparent);-webkit-mask-image:linear-gradient(to left,#000 88%,transparent);scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
-.chip{scroll-snap-align:start;font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:8px 18px;cursor:pointer;min-height:44px;flex:0 0 auto;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.topbar{position:sticky;top:0;z-index:50;height:60px;display:flex;align-items:center;gap:8px;padding:0 10px;margin:0 -4px 8px;border-radius:18px;background:rgba(250,246,242,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(90,45,20,.07);transition:box-shadow .2s ease}.topbar.scrolled{box-shadow:0 10px 26px rgba(90,45,20,.14)}.brand{display:flex;align-items:center;gap:8px;flex:0 0 auto}.brand-logo{width:38px;height:38px;border-radius:12px;display:block}.brand-name{font-size:20px;font-weight:800;line-height:1.1;white-space:nowrap;background:var(--hajz-grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}.header-search{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}.header-search .search-icon{inset-inline-start:12px;width:19px;height:19px}.header-search input{width:100%;font:inherit;font-size:16px;min-height:44px;padding:9px 12px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;color:#2b211c;padding-inline-start:38px;padding-inline-end:100px;box-shadow:0 4px 14px rgba(90,45,20,.05)}@media (prefers-reduced-motion: reduce){.topbar{transition:none!important}}
+.controls{margin:6px 0 0;padding:2px 0 4px;border-radius:16px;background:rgba(255,255,255,.72);border:1.5px solid #f0e2d3}
+.search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#8a7768;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(90,45,20,.05)}.clear-search{position:absolute;inset-inline-end:48px;width:44px;height:44px;border-radius:999px;border:0;background:#fff1e5;color:#8a4a2b;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
+.chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:2px 12px 4px;padding-inline:12px;scroll-padding-inline:12px;mask-image:linear-gradient(to left,#000 88%,transparent);-webkit-mask-image:linear-gradient(to left,#000 88%,transparent);scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
+.chip{scroll-snap-align:start;font:inherit;font-size:13px;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:4px 12px;cursor:pointer;min-height:36px;flex:0 0 auto;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .chip.on{background:var(--hajz-grad-text);border-color:#C2451E;color:#fff}
-.dir-section{scroll-margin-top:170px}.cat-index{margin:14px 0 4px;scroll-margin-top:170px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21;text-align:center}.cat-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat-tile{position:relative;font:inherit;text-align:center;align-items:center;display:flex;flex-direction:column;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px 14px 26px;min-height:134px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}.cat-tile:active{transform:scale(.98)}.cat-tile.on{border-color:#C2451E;background:#fff5ee;box-shadow:0 10px 24px rgba(194,69,30,.16)}.cat-ic{width:46px;height:46px;border-radius:14px;background:#fff1e5;color:#C2451E;display:grid;place-items:center;margin-inline:auto;margin-bottom:8px}.cat-ic svg{width:24px;height:24px}.cat-tile.on .cat-ic{background:var(--hajz-grad);color:#fff}.cat-name{width:100%;text-align:center;font-size:16.5px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-count{width:100%;text-align:center;color:#C2451E;font-size:12.5px;font-weight:800;margin-top:1px}.cat-hint{width:100%;text-align:center;color:#8a7768;font-size:12.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-chev{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;font-size:20px;line-height:1;color:#C2451E;font-weight:800}.cat-pick{position:absolute;top:10px;inset-inline-end:10px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;line-height:1.4}.cat-pick[hidden]{display:none}@media(max-width:359px){.cat-list{grid-template-columns:1fr}}.dir-section h2{margin:30px 0 12px;font-size:20px;text-align:center}.sec-title{text-align:center}.sec-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
+.dir-section{scroll-margin-top:76px}.cat-index{margin:14px 0 4px;scroll-margin-top:76px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21;text-align:center}.cat-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat-tile{position:relative;font:inherit;text-align:center;align-items:center;display:flex;flex-direction:column;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px 14px 26px;min-height:134px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}.cat-tile:active{transform:scale(.98)}.cat-tile.on{border-color:#C2451E;background:#fff5ee;box-shadow:0 10px 24px rgba(194,69,30,.16)}.cat-ic{width:46px;height:46px;border-radius:14px;background:#fff1e5;color:#C2451E;display:grid;place-items:center;margin-inline:auto;margin-bottom:8px}.cat-ic svg{width:24px;height:24px}.cat-tile.on .cat-ic{background:var(--hajz-grad);color:#fff}.cat-name{width:100%;text-align:center;font-size:16.5px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-count{width:100%;text-align:center;color:#C2451E;font-size:12.5px;font-weight:800;margin-top:1px}.cat-hint{width:100%;text-align:center;color:#8a7768;font-size:12.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-chev{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;font-size:20px;line-height:1;color:#C2451E;font-weight:800}.cat-pick{position:absolute;top:10px;inset-inline-end:10px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;line-height:1.4}.cat-pick[hidden]{display:none}@media(max-width:359px){.cat-list{grid-template-columns:1fr}}.dir-section h2{margin:30px 0 12px;font-size:20px;text-align:center}.sec-title{text-align:center}.sec-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
 .cards{display:grid;gap:10px}
 @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
 .card{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px;color:inherit;box-shadow:0 6px 20px rgba(90,45,20,.06);transition:transform .15s ease,box-shadow .15s ease}
@@ -518,26 +548,22 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 .bottom-nav button svg{width:23px;height:23px}
 .bottom-nav button.on{color:#fff;background:var(--hajz-grad-text);box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
 .bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-tile:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.join-btn:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-tile{transition:none!important}.card:active,.cat-tile:active{transform:none!important}}
-.search-share{position:absolute;inset-inline-end:54px;width:40px;height:40px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E;font-size:18px;cursor:pointer;display:grid;place-items:center}
-.search input{padding-inline-end:104px}
-.stats-strip{display:flex;gap:8px;margin:8px 0 0}
-.stat{flex:1 1 0;font:inherit;min-height:56px;border:1.5px solid #f0e2d3;background:#fff;border-radius:16px;color:#3a2a21;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:6px 4px}
-.stat b{font-size:19px;line-height:1.1;color:#C2451E}
-.stat span{font-size:12px;font-weight:700;color:#8a7768}
-.slider-unit{position:relative;height:112px;border-radius:20px;overflow:hidden;margin:8px 0 0;background:var(--hajz-grad-text);color:#fff;box-shadow:0 10px 24px rgba(194,69,30,.18)}
-.slider-unit[data-slider="ads"]{height:96px}
+.search-share{position:absolute;inset-inline-end:0;width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E;font-size:18px;cursor:pointer;display:grid;place-items:center}
+.stats-strip{display:flex;gap:6px;margin:6px 0 0;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.stats-strip::-webkit-scrollbar{display:none}.stat{flex:0 0 auto;font:inherit;min-height:38px;border:1.5px solid #f0e2d3;background:#fff;border-radius:999px;color:#3a2a21;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 12px;white-space:nowrap}.stat b{font-size:15px;line-height:1.1;color:#0F766E}.stat span{font-size:12.5px;font-weight:700;color:#8a7768}.stat.on{background:var(--hajz-grad-text);border-color:#0F766E;color:#fff}.stat.on b,.stat.on span{color:#fff}.stat:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.slider-unit{position:relative;height:160px;border-radius:22px;overflow:hidden;margin:8px 0 0;background:var(--hajz-grad-text);color:#fff;box-shadow:0 10px 24px rgba(194,69,30,.18)}
+.slider-unit[data-slider="ads"]{height:140px;background:linear-gradient(135deg,#B95418,#C2451E 55%,#0B5E57)}
 .slider-track{position:absolute;inset:0}
-.slide{position:absolute;inset:0;padding:10px 16px 20px;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s;pointer-events:none;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.slide-text{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
-.slide.on{opacity:1;visibility:visible;pointer-events:auto}
+.slide{position:absolute;inset:0;padding:14px 18px 22px;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s;pointer-events:none;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.slide-text{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
+.slide.on{opacity:1;visibility:visible;pointer-events:auto}.slide::before{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.13);top:-100px;inset-inline-end:-46px}.slide::after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(15,118,110,.28);bottom:-70px;inset-inline-start:-36px}.slide-deco{position:absolute;inset-inline-end:-12px;bottom:-18px;width:124px;height:124px;opacity:.16;transform:rotate(-8deg);pointer-events:none;z-index:0}.slide-deco svg{width:100%;height:100%}.slide-text{position:relative;z-index:1}.slide-cta{position:relative;z-index:1}
 .slide-badge{align-self:flex-start;flex:0 0 auto;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:1px 10px;font-size:11px;font-weight:800;line-height:1.6;margin-bottom:4px}
-.slide-title{font-size:17px;font-weight:800;line-height:1.3}
-.slide-sub{display:block;font-size:12.5px;font-weight:600;opacity:.92;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.slide-cta{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font:inherit;font-weight:800;font-size:13px;color:#C2451E;background:#fff;border:0;border-radius:999px;padding:5px 16px;min-height:36px;text-decoration:none;cursor:pointer}
+.slide-title{font-size:20px;font-weight:800;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.slide-sub{font-size:13px;font-weight:600;opacity:.95;line-height:1.5;min-height:39px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.slide-cta{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font:inherit;font-weight:800;font-size:14px;color:#C2451E;background:#fff;border:0;border-radius:999px;padding:8px 18px;min-height:40px;text-decoration:none;cursor:pointer}
 .slide-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;pointer-events:none}
 .slider-dots{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
 .slider-dot{width:9px;height:9px;border-radius:999px;border:0;background:rgba(255,255,255,.55);cursor:pointer;padding:0;min-width:9px;min-height:9px}
 .slider-dot.on{background:#fff;width:22px}
-.unified-list{scroll-margin-top:170px}
+.unified-list{scroll-margin-top:76px}
 .list-title{margin:22px 0 10px;font-size:20px;text-align:center}
 .result-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff5ee;border:1.5px solid #f0d9c8;color:#8a4a2b;border-radius:999px;padding:6px 8px 6px 16px;margin:0 0 12px;font-weight:800;font-size:14px}
 .result-bar[hidden]{display:none}
@@ -554,12 +580,9 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 <body><div class="wrap">
 <header class="topbar" id="topbar">
   <span class="brand"><img class="brand-logo" src="/img/icon.svg" alt=""><span class="brand-name">حجز</span></span>
-  <p class="sub">اختر الجهة اللي تحب تحجز عندها</p>
+  <div class="search header-search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على جهة…" aria-label="بحث"><button type="button" class="search-share" data-share-directory aria-label="شارك دليل حجز" title="شارك دليل حجز">↗</button><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
 </header>
 <main id="view-home">
-<div class="filters" id="filters">
-<div class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على صالون، عيادة، مركز تدريب..." aria-label="بحث"><button type="button" class="search-share" data-share-directory aria-label="شارك دليل حجز" title="شارك دليل حجز">↗</button><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
-</div>
 <div class="controls">
 <div class="chips main-chips">
 ${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(c.title)}</button>`).join('')}
@@ -694,6 +717,14 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
   function favorites() { return readList(FAV_KEY).filter((x) => typeof x === 'string'); }
   function savedBookings() { return readList(BOOK_KEY).filter((x) => x && typeof x.url === 'string'); }
 
+  function syncStats() {
+    const totalEl = document.querySelector('[data-stat-total]');
+    if (totalEl) { const on = cat === 'all'; totalEl.classList.toggle('on', on); totalEl.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    document.querySelectorAll('[data-stat-cat]').forEach((el) => { const on = el.dataset.statCat === cat; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    const openEl = document.querySelector('[data-stat-open]');
+    if (openEl) { openEl.classList.toggle('on', openNow); openEl.setAttribute('aria-pressed', openNow ? 'true' : 'false'); }
+  }
+
   function apply() {
     const needle = q.value.trim().toLowerCase();
     let shown = 0;
@@ -715,6 +746,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
     const noRes = document.getElementById('no-results');
     if (noRes) noRes.hidden = shown > 0;
     if (clearSearch) clearSearch.hidden = !needle;
+    syncStats();
     updateCatIndex();
   }
 
@@ -843,7 +875,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
     if (isBookings) renderBookings();
     if (!opts.keepScroll) {
       if (tab === 'categories') {
-        const target = catIndex || document.getElementById('filters');
+        const target = catIndex || document.getElementById('topbar');
         if (target) target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
       } else {
         window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -876,8 +908,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
     setCity('all');
     setOpenNow(false);
   });
-  const statCats = document.querySelector('[data-stat-cats]');
-  if (statCats) statCats.addEventListener('click', () => setTab('categories'));
+  document.querySelectorAll('[data-stat-cat]').forEach((el) => el.addEventListener('click', () => { if (tab === 'categories') setTab('home', { keepScroll: true }); setChip(el.dataset.statCat, { scroll: true }); }));
   const statOpen = document.querySelector('[data-stat-open]');
   if (statOpen) statOpen.addEventListener('click', () => setOpenNow(!openNow));
   document.querySelectorAll('[data-cat-go]').forEach((btn) => btn.addEventListener('click', () => { setTab('home', { keepScroll: true }); setChip(btn.dataset.catGo, { scroll: true }); }));
@@ -1055,7 +1086,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 
   function renderJoinPage(opts = {}) {
     const v = opts.values || {};
-    const selected = String(v.type || 'salon');
+    const selected = normalizeEntityType(v.type) || 'men_salon';
     const options = CITY_TYPES.map((t) => `<option value="${esc(t)}"${t === selected ? ' selected' : ''}>${esc(TYPE_LABELS[t] || t)}</option>`).join('');
     const body = opts.success ? `
       <div class="success-icon" aria-hidden="true">✓</div>
@@ -1091,11 +1122,11 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
-*{box-sizing:border-box}:root{--hajz-grad-text:linear-gradient(135deg,#B95418,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
+*{box-sizing:border-box}:root{--hajz-teal:#0F766E;--hajz-grad:linear-gradient(135deg,#0F766E,#FF8A3D 55%,#C2451E);--hajz-grad-text:linear-gradient(135deg,#0B5E57,#B95418 55%,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
 .wrap{max-width:640px;margin:0 auto;padding:14px 16px calc(36px + env(safe-area-inset-bottom))}
 .topbar{display:flex;align-items:center;gap:10px;padding:6px 2px 14px}
 .brand-logo{width:40px;height:40px}
-.brand-name{font-size:22px;font-weight:800;color:#C2451E}
+.brand-name{font-size:22px;font-weight:800;background:var(--hajz-grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}
 .card{background:#fff;border:1.5px solid #f0e2d3;border-radius:24px;padding:24px 18px;box-shadow:0 6px 20px rgba(90,45,20,.06);text-align:center}
 h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
 .note{color:#7a6a61;line-height:1.9;margin:0 0 14px}
@@ -1401,8 +1432,9 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     const b = req.body || {};
     const name = clean(b.name, 80);
     if (!name) return res.status(400).json({ error: 'name_required' });
-    const type = clean(b.type, 20) || 'other';
-    if (!CITY_TYPES.includes(type)) return res.status(400).json({ error: 'invalid_type' });
+    const rawType = clean(b.type, 20);
+    const type = rawType ? normalizeEntityType(rawType) : 'other';
+    if (!type) return res.status(400).json({ error: 'invalid_type' });
     if (typeof b.password !== 'string' || b.password.length < 8) return res.status(400).json({ error: 'weak_password' });
     let slug = clean(b.slug, 40).toLowerCase();
     if (slug) {
@@ -1452,8 +1484,8 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
       entity.slug = slug;
     }
     if (b.type !== undefined) {
-      const type = clean(b.type, 20);
-      if (!CITY_TYPES.includes(type)) return res.status(400).json({ error: err_type() });
+      const type = normalizeEntityType(clean(b.type, 20));
+      if (!type) return res.status(400).json({ error: err_type() });
       entity.type = type;
     }
     if (b.status !== undefined) {

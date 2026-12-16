@@ -2,7 +2,7 @@
   'use strict';
   const app = document.getElementById('app');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const TYPE_LABELS = { barber: 'حلاق', salon: 'صالون تجميل', clinic: 'عيادة', coach: 'مدرب / كوتش', other: 'خدمات أخرى' };
+  const TYPE_LABELS = { men_salon: 'صالون تجميل رجالي', women_salon: 'صالون تجميل نسائي', dental_clinic: 'عيادة أسنان', doctor_clinic: 'عيادة أطباء', park_chalet: 'منتزه وشاليهات', hotel: 'فندق', travel_tourism: 'مكتب سفريات وسياحة', transport: 'خدمات نقل', coach: 'مدرب / كوتش', other: 'خدمات أخرى', barber: 'حلاق', salon: 'صالون تجميل', clinic: 'عيادة' };
 
   async function api(method, url, body) {
     const res = await fetch(url, {
@@ -161,8 +161,9 @@
         <p class="muted" id="convert-note" hidden style="margin:0"></p>
         <label class="field">اسم الجهة<input name="name" required></label>
         <label class="field">نوع الجهة<select name="type">
-          <option value="barber">حلاق</option><option value="salon">صالون تجميل</option>
-          <option value="clinic">عيادة</option><option value="coach">مدرب / كوتش</option><option value="other">خدمات أخرى</option>
+          <option value="men_salon">صالون تجميل رجالي</option><option value="women_salon">صالون تجميل نسائي</option>
+          <option value="dental_clinic">عيادة أسنان</option><option value="doctor_clinic">عيادة أطباء</option><option value="park_chalet">منتزه وشاليهات</option><option value="hotel">فندق</option><option value="travel_tourism">مكتب سفريات وسياحة</option><option value="transport">خدمات نقل</option>
+          <option value="coach">مدرب / كوتش</option><option value="other">خدمات أخرى</option>
         </select></label>
         <label class="field">رابط الجهة (اختياري، إنجليزي صغير)<input name="slug" dir="ltr" placeholder="my-shop"></label>
         <label class="field">العنوان<input name="address"></label>

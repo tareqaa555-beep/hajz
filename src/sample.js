@@ -71,7 +71,71 @@ const TYPES = {
       ar: { tagline: 'احجز موعدك أونلاين', consult: ['استشارة', 'مقابلة نص ساعة'], session: ['جلسة كاملة', 'ساعة'] },
     },
   },
+  doctor_clinic: {
+    staff: [['khaled', 'Dr. Khaled', 'General physician', 'د. خالد', 'طبيب عام'], ['sara', 'Dr. Sara', 'Family doctor', 'د. سارة', 'طبيبة أسرة']],
+    services: [
+      ['consult', '🩺', 20, 5, 40, 300, []],
+      ['follow', '📋', 15, 5, 20, 150, []],
+      ['full', '🧾', 45, 10, 70, 600, []],
+    ],
+    text: {
+      en: { tagline: 'Everyday care close to you', consult: ['General consultation', 'Initial check & diagnosis'], follow: ['Follow-up visit', 'Review your progress'], full: ['Full check-up', 'Complete care plan'] },
+      ar: { tagline: 'رعاية عامة قريبة منك كل يوم', consult: ['معاينة عامة', 'فحص وتشخيص أولي'], follow: ['متابعة', 'زيارة مراجعة لحالتك'], full: ['فحص شامل', 'خطة متابعة كاملة'] },
+    },
+  },
+  park_chalet: {
+    staff: [['host', 'Facility host', 'Guest hosting', 'مسؤول تجريبي', 'مسؤول الضيافة']],
+    services: [
+      ['chalet', '🏡', 480, 30, 120, 15000, []],
+      ['family', '🧺', 180, 15, 40, 4000, []],
+      ['picnic', '🌿', 120, 10, 25, 2500, []],
+    ],
+    text: {
+      en: { tagline: 'A lovely family day in a quiet place', chalet: ['Full-day chalet', 'Private family daytime stay'], family: ['Family session', 'Private space & facilities'], picnic: ['Outdoor session', 'Shade and calm for the family'] },
+      ar: { tagline: 'يوم حلو للعائلة في مكان هادي', chalet: ['شاليه ليوم كامل', 'إقامة نهارية كاملة للعائلة'], family: ['جلسة عائلية', 'مساحة خاصة ومرافق كاملة'], picnic: ['جلسة خارجية', 'ظل وهدوء للعائلة'] },
+    },
+  },
+  hotel: {
+    staff: [['reception', 'Front desk', 'Reception', 'موظف استقبال تجريبي', 'استقبال']],
+    services: [
+      ['single', '🛏️', 60, 0, 90, 8000, []],
+      ['double', '🛏️', 60, 0, 130, 12000, []],
+      ['suite', '🏨', 60, 0, 220, 20000, []],
+    ],
+    text: {
+      en: { tagline: 'Restful sleep in the heart of the city', single: ['Single room', 'One night stay'], double: ['Double room', 'One night for two'], suite: ['Family suite', 'One night, room for the family'] },
+      ar: { tagline: 'راحة ونوم هادي في قلب صنعاء', single: ['غرفة مفردة', 'إقامة ليلة واحدة'], double: ['غرفة مزدوجة', 'إقامة ليلة واحدة لشخصين'], suite: ['جناح عائلي', 'إقامة ليلة واحدة للعائلة'] },
+    },
+  },
+  travel_tourism: {
+    staff: [['agent', 'Travel agent', 'Travel consultant', 'موظف سفريات تجريبي', 'مستشار سفر'], ['guide', 'Tour guide', 'Tour guide', 'مرشد تجريبي', 'مرشد سياحي']],
+    services: [
+      ['advice', '🧭', 30, 0, 30, 300, []],
+      ['program', '🗺️', 60, 10, 60, 800, []],
+      ['trip', '✈️', 480, 30, 150, 15000, []],
+    ],
+    text: {
+      en: { tagline: 'Trips planned the way you love', advice: ['Travel consultation', 'Ideas and options for your trip'], program: ['Trip program', 'A day-by-day plan made for you'], trip: ['Organized day trip', 'A guided full-day outing'] },
+      ar: { tagline: 'رحلات مرتبة مثل ما تحب', advice: ['استشارة سفر', 'أفكار وخيارات لرحلتك'], program: ['برنامج رحلة', 'خطة يوم بيوم على ذوقك'], trip: ['رحلة منظمة ليوم', 'طلعة منظمة بيوم كامل'] },
+    },
+  },
+  transport: {
+    staff: [['driver', 'Driver', 'Driver', 'سائق تجريبي', 'سائق نقل'], ['booking', 'Booking clerk', 'Reservations', 'موظف حجز تجريبي', 'حجوزات النقل']],
+    services: [
+      ['seat', '🚌', 360, 15, 80, 6000, []],
+      ['private', '🚐', 240, 15, 120, 10000, []],
+      ['cargo', '📦', 180, 15, 90, 7000, []],
+    ],
+    text: {
+      en: { tagline: 'Passengers and cargo, safely there', seat: ['Intercity seat', 'A seat between governorates'], private: ['Private ride', 'A vehicle just for your group'], cargo: ['City cargo', 'Goods moved within the city'] },
+      ar: { tagline: 'ركاب وبضائع توصلك بسلام', seat: ['مقعد نقل بين المحافظات', 'مقعدك جاهز للطريق الطويل'], private: ['نقل خاص', 'مركبة خاصة لمجموعتك'], cargo: ['نقل بضائع داخل المدينة', 'ننقل بضاعتك داخل المدينة'] },
+    },
+  },
 };
+
+TYPES.men_salon = TYPES.barber;
+TYPES.women_salon = TYPES.salon;
+TYPES.dental_clinic = TYPES.clinic;
 
 function loadSample(store, type, lang) {
   const def = TYPES[type] || TYPES.other;
@@ -94,4 +158,4 @@ function loadSample(store, type, lang) {
   store.save();
 }
 
-module.exports = { loadSample, BUSINESS_TYPES: Object.keys(TYPES) };
+module.exports = { loadSample, BUSINESS_TYPES: ['barber', 'salon', 'clinic', 'coach', 'other'] };
