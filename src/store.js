@@ -82,6 +82,50 @@ function defaultDb() {
   };
 }
 
+
+const DEMO_AR_REPLACEMENTS = {
+  'قصّات مظبوطة، فوطة سخنة، وجو حلو': 'قصات مضبوطة، فوطة حارة، وأجواء حلوة',
+  'شعر وأظافر وشوية سحر': 'شعر وأظافر ولمسة سحر',
+  'احجز ميعادك أونلاين': 'احجز موعدك أونلاين',
+  'غسيل وقص وتسريحة': 'غسيل وقص وتصفيف',
+  'تحديد وتظبيط': 'تحديد وترتيب',
+  'الباكدج الكامل': 'الباقة الكاملة',
+  'حلاقة بالموس والفوطة السخنة': 'حلاقة بالموس والفوطة الحارة',
+  'الحلاقة الكلاسيك': 'الحلاقة الكلاسيكية',
+  'غسيل وسشوار بفوليوم': 'غسيل وسشوار بكثافة',
+  'لمعة بتعيش': 'لمعة تدوم',
+  'ميكب عروسة': 'مكياج عروس',
+  'شامل البروفة': 'يشمل البروفة',
+  'زيارة ضبط': 'زيارة ضبط التقويم',
+  'خطة أكل مخصصة ليك': 'خطة أكل مخصصة لك',
+  'من فضلك تعال قبل ميعادك بـ 5 دقايق.': 'من فضلك تعال قبل موعدك بـ 5 دقائق.',
+};
+
+// One-time, idempotent: replace exact old demo/sample Arabic texts (Egyptian)
+// with their Yemeni versions in already-saved data. Anything the owner
+// customized (values that do not match exactly) is left untouched.
+function migrateDemoArabic(db) {
+  let changed = false;
+  const rep = (v) => {
+    if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(DEMO_AR_REPLACEMENTS, v)) {
+      changed = true;
+      return DEMO_AR_REPLACEMENTS[v];
+    }
+    return v;
+  };
+  if (db.settings) {
+    db.settings.tagline = rep(db.settings.tagline);
+    db.settings.policy = rep(db.settings.policy);
+    db.settings.about = rep(db.settings.about);
+  }
+  for (const s of db.services || []) {
+    s.name = rep(s.name);
+    s.description = rep(s.description);
+  }
+  for (const m of db.staff || []) m.title = rep(m.title);
+  return changed;
+}
+
 class Store {
   constructor(dir) {
     this.dir = dir;
@@ -97,7 +141,8 @@ class Store {
     for (const k of ['services', 'staff', 'blocks']) if (!Array.isArray(this.db[k])) this.db[k] = [];
     this.bookings = readJson(this.bookingsFile) || [];
     this.stats = readJson(this.statsFile) || { visits: {} };
-    if (!db) this.save();
+    const migratedArabic = migrateDemoArabic(this.db);
+    if (!db || migratedArabic) this.save();
   }
 
   save() {

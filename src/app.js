@@ -204,8 +204,8 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
   const fill = (tpl, v) => Object.entries(v).reduce((o, [k, x]) => o.split(`{${k}}`).join(x), tpl);
   const whenOf = (b) => `${B.dateLabel(b.date, store.settings.lang)} · ${B.timeLabel(b.start, store.settings.lang)}`;
   const WA_KINDS = [
-    { key: 'confirmed', defaultName: 'hajz_confirmed', params: ['name', 'service', 'when', 'link'], sample: { en: 'Hi {{1}}! Your booking for {{2}} on {{3}} is confirmed ✅ Details or changes: {{4}}', ar: 'أهلًا يا {{1}}! حجزك لـ {{2}} يوم {{3}} اتأكد ✅ التفاصيل أو التعديل: {{4}}' } },
-    { key: 'reminder', defaultName: 'hajz_reminder', params: ['name', 'service', 'when', 'link'], sample: { en: 'Hi {{1}}, a reminder of your {{2}} tomorrow: {{3}}. Need to change it? {{4}}', ar: 'أهلًا يا {{1}}، بنفكرك بميعاد {{2}} بكرة: {{3}}. عايز تغيّر؟ {{4}}' } },
+    { key: 'confirmed', defaultName: 'hajz_confirmed', params: ['name', 'service', 'when', 'link'], sample: { en: 'Hi {{1}}! Your booking for {{2}} on {{3}} is confirmed ✅ Details or changes: {{4}}', ar: 'أهلًا يا {{1}}! حجزك لـ {{2}} يوم {{3}} تأكد ✅ للتفاصيل أو التعديل: {{4}}' } },
+    { key: 'reminder', defaultName: 'hajz_reminder', params: ['name', 'service', 'when', 'link'], sample: { en: 'Hi {{1}}, a reminder of your {{2}} tomorrow: {{3}}. Need to change it? {{4}}', ar: 'أهلًا يا {{1}}، بنذكرك بموعد {{2}} غدوة: {{3}}. تشتي تغيّره؟ {{4}}' } },
   ];
   const venue = () => [store.settings.address].filter(Boolean).join('');
 

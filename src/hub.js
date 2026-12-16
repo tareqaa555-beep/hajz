@@ -238,7 +238,7 @@ function createHub(o) {
       res.status(503).set('Retry-After', '3600').type('html');
       return res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unavailable</title>
 <body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;color:#444;text-align:center;margin:0">
-<div><div style="font-size:52px">🔒</div><h1 style="font-size:22px">This page is temporarily unavailable</h1><p dir="rtl" style="font-size:18px">الصفحة دي مش متاحة دلوقتي</p></div></body>`);
+<div><div style="font-size:52px">🔒</div><h1 style="font-size:22px">This page is temporarily unavailable</h1><p dir="rtl" style="font-size:18px">هذه الصفحة غير متاحة ذلحين</p></div></body>`);
     }
     // A www. alias of a custom domain → the bare domain.
     if (host.startsWith('www.') && t.domains.includes(host.slice(4))) {

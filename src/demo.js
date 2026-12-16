@@ -101,10 +101,10 @@ function resetDemo(store, cfg) {
     theme: 'soft',
     font: 'plex',
     phone: '+1 415 555 0100',
-    address: ar ? 'شارع 9، المعادي' : '12 Market St',
+    address: ar ? 'شارع حدة، صنعاء' : '12 Market St',
     instagram: '@hajz',
     hours: Array.from({ length: 7 }, (_, i) => ({ open: i !== 5, from: '09:00', to: '21:00' })),
-    policy: ar ? 'من فضلك تعال قبل ميعادك بـ 5 دقايق.' : 'Please arrive 5 minutes early.',
+    policy: ar ? 'من فضلك تعال قبل موعدك بـ 5 دقائق.' : 'Please arrive 5 minutes early.',
   });
   store.db.auth = auth.hashPassword(cfg.password);
   store.db.setupDone = true;

@@ -16,7 +16,7 @@ const TYPES = {
     ],
     text: {
       en: { tagline: 'Sharp cuts, hot towels, good vibes', cut: ['Haircut', 'Wash, cut & style'], beard: ['Beard trim', 'Shape-up with clean lines'], combo: ['Haircut + beard', 'The full refresh'], kids: ['Kids cut', 'Under 12'], shave: ['Hot towel shave', 'Classic straight-razor shave'] },
-      ar: { tagline: 'قصّات مظبوطة، فوطة سخنة، وجو حلو', cut: ['قص شعر', 'غسيل وقص وتسريحة'], beard: ['تهذيب ذقن', 'تحديد وتظبيط'], combo: ['قص شعر + ذقن', 'الباكدج الكامل'], kids: ['قص شعر أطفال', 'أقل من 12 سنة'], shave: ['حلاقة بالموس والفوطة السخنة', 'الحلاقة الكلاسيك'] },
+      ar: { tagline: 'قصات مضبوطة، فوطة حارة، وأجواء حلوة', cut: ['قص شعر', 'غسيل وقص وتصفيف'], beard: ['تهذيب ذقن', 'تحديد وترتيب'], combo: ['قص شعر + ذقن', 'الباقة الكاملة'], kids: ['قص شعر أطفال', 'أقل من 12 سنة'], shave: ['حلاقة بالموس والفوطة الحارة', 'الحلاقة الكلاسيكية'] },
     },
   },
   salon: {
@@ -30,7 +30,7 @@ const TYPES = {
     ],
     text: {
       en: { tagline: 'Hair, nails & a little bit of magic', blow: ['Blow-dry', 'Wash & bouncy blow-dry'], color: ['Hair colour', 'Full colour or balayage'], mani: ['Gel manicure', 'Long-lasting shine'], pedi: ['Spa pedicure', 'Soak, scrub & polish'], bridal: ['Bridal makeup', 'Trial included'] },
-      ar: { tagline: 'شعر وأظافر وشوية سحر', blow: ['سشوار', 'غسيل وسشوار بفوليوم'], color: ['صبغة شعر', 'صبغة كاملة أو بالياج'], mani: ['مانيكير جل', 'لمعة بتعيش'], pedi: ['باديكير سبا', 'نقع وتقشير وطلاء'], bridal: ['ميكب عروسة', 'شامل البروفة'] },
+      ar: { tagline: 'شعر وأظافر ولمسة سحر', blow: ['سشوار', 'غسيل وسشوار بكثافة'], color: ['صبغة شعر', 'صبغة كاملة أو بالياج'], mani: ['مانيكير جل', 'لمعة تدوم'], pedi: ['باديكير سبا', 'نقع وتقشير وطلاء'], bridal: ['مكياج عروس', 'يشمل البروفة'] },
     },
   },
   clinic: {
@@ -44,7 +44,7 @@ const TYPES = {
     ],
     text: {
       en: { tagline: 'Gentle care for healthy smiles', consult: ['Consultation', 'Check-up and treatment plan'], follow: ['Follow-up', 'For existing patients'], clean: ['Cleaning & polish', 'Scaling and polishing'], white: ['Teeth whitening', 'In-clinic whitening'], ortho: ['Braces check', 'Adjustment visit'] },
-      ar: { tagline: 'رعاية لطيفة لابتسامة صحية', consult: ['كشف', 'فحص وخطة علاج'], follow: ['متابعة', 'للمرضى الحاليين'], clean: ['تنظيف وتلميع', 'إزالة الجير والتلميع'], white: ['تبييض أسنان', 'تبييض في العيادة'], ortho: ['متابعة تقويم', 'زيارة ضبط'] },
+      ar: { tagline: 'رعاية لطيفة لابتسامة صحية', consult: ['معاينة', 'فحص وخطة علاج'], follow: ['متابعة', 'للمرضى الحاليين'], clean: ['تنظيف وتلميع', 'إزالة الجير والتلميع'], white: ['تبييض أسنان', 'تبييض في العيادة'], ortho: ['متابعة تقويم', 'زيارة ضبط التقويم'] },
     },
   },
   coach: {
@@ -57,7 +57,7 @@ const TYPES = {
     ],
     text: {
       en: { tagline: 'Stronger every week', trial: ['Free intro session', 'Meet, talk goals, try a workout'], pt: ['Personal training', 'One-to-one session'], online: ['Online check-in', 'Video call'], nutrition: ['Nutrition plan', 'Personalised meal plan'] },
-      ar: { tagline: 'أقوى كل أسبوع', trial: ['جلسة تعارف مجانية', 'نتكلم عن هدفك ونجرّب تمرين'], pt: ['تدريب شخصي', 'جلسة فردية'], online: ['متابعة أونلاين', 'مكالمة فيديو'], nutrition: ['نظام غذائي', 'خطة أكل مخصصة ليك'] },
+      ar: { tagline: 'أقوى كل أسبوع', trial: ['جلسة تعارف مجانية', 'نتكلم عن هدفك ونجرّب تمرين'], pt: ['تدريب شخصي', 'جلسة فردية'], online: ['متابعة أونلاين', 'مكالمة فيديو'], nutrition: ['نظام غذائي', 'خطة أكل مخصصة لك'] },
     },
   },
   other: {
@@ -68,7 +68,7 @@ const TYPES = {
     ],
     text: {
       en: { tagline: 'Book your appointment online', consult: ['Consultation', '30-minute meeting'], session: ['Full session', 'One hour'] },
-      ar: { tagline: 'احجز ميعادك أونلاين', consult: ['استشارة', 'مقابلة نص ساعة'], session: ['جلسة كاملة', 'ساعة'] },
+      ar: { tagline: 'احجز موعدك أونلاين', consult: ['استشارة', 'مقابلة نص ساعة'], session: ['جلسة كاملة', 'ساعة'] },
     },
   },
 };
