@@ -238,7 +238,8 @@ function createUnifiedApp(o = {}) {
         ${items.map((v) => {
           const search = `${v.name} ${v.address} ${v.typeLabel} ${v.services.join(' ')} ${v.tagline}`.toLowerCase();
           const sub = v.services.length ? v.services.join(' · ') : v.tagline;
-          return `<a class="card" href="${esc(v.url)}" data-category="${esc(v.section.key)}" data-search="${esc(search)}">
+          return `<article class="card" data-category="${esc(v.section.key)}" data-search="${esc(search)}" data-slug="${esc(v.slug)}" data-name="${esc(v.name)}">
+          <a class="card-link" href="${esc(v.url)}" aria-label="احجز عند ${esc(v.name)}">
           <span class="avatar" style="--h:${hueFor(v.name)}">${esc(initials(v.name))}</span>
           <span class="card-main">
             <b>${esc(v.name)}</b>
@@ -246,9 +247,14 @@ function createUnifiedApp(o = {}) {
             ${v.address ? `<small>${esc(v.address)}</small>` : ''}
             ${sub ? `<small>${esc(sub)}</small>` : ''}
             <small class="status ${v.open ? 'open' : 'closed'}">${esc(v.statusText)}</small>
+            <small class="go">احجز هنا</small>
           </span>
-          <span class="chev">‹</span>
-        </a>`;
+          </a>
+          <span class="side-actions">
+            <button type="button" class="fav-btn" data-fav="${esc(v.slug)}" aria-pressed="false" aria-label="أضف إلى المفضلة">☆</button>
+            <span class="chev">‹</span>
+          </span>
+        </article>`;
         }).join('')}
       </div>
     </section>`).join('');
@@ -267,25 +273,45 @@ function createUnifiedApp(o = {}) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
-.wrap{max-width:860px;margin:0 auto;padding:20px 16px 48px}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px calc(104px + env(safe-area-inset-bottom))}
 header{text-align:center;padding:24px 0 8px}header img{width:64px;height:64px}
 h1{margin:8px 0 4px;font-size:30px;color:#C2451E}.sub{margin:0;color:#7a6a61}
-.search{margin:18px 0 10px}.search input{width:100%;font:inherit;padding:13px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff}
+.filters{margin:18px 0 4px;scroll-margin-top:12px}
+.search input{width:100%;font:inherit;padding:13px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
-.chip{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:7px 16px;cursor:pointer}
+.chip{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:7px 16px;cursor:pointer;min-height:38px}
 .chip.on{background:#C2451E;border-color:#C2451E;color:#fff}
-.dir-section h2{font-size:21px;margin:26px 0 10px;color:#3a2a21}
+.dir-section h2{font-size:22px;margin:28px 0 10px;color:#3a2a21}
 .cards{display:grid;gap:10px}
 @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
-.card{display:flex;gap:12px;align-items:center;background:#fff;border:1.5px solid #eee0d3;border-radius:18px;padding:14px 16px;text-decoration:none;color:inherit}
+.card{display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid #eee0d3;border-radius:18px;padding:14px 16px;color:inherit}
 .card:active{transform:scale(.99)}
+.card-link{display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-decoration:none;color:inherit}
 .avatar{flex:0 0 auto;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:23px;font-weight:800;color:#fff;background:hsl(var(--h) 62% 52%)}
 .card-main{display:flex;flex-direction:column;gap:1px;min-width:0}.card-main b{font-size:17px}
-.card-main small{color:#8a7768;font-size:13px}.card-main .type{color:#C2451E;font-weight:700}
+.card-main small{color:#8a7768;font-size:13px}.card-main .type{color:#C2451E;font-weight:700}.card-main .go{color:#C2451E;font-weight:800}
 .card-main .status.open{color:#1d8a4e;font-weight:700}.card-main .status.closed{color:#b06a00;font-weight:700}
-.chev{margin-inline-start:auto;font-size:26px;color:#c9b3a2}
+.side-actions{display:flex;flex-direction:column;align-items:center;gap:8px;margin-inline-start:auto}
+.fav-btn{width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#b39a86;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.fav-btn.on{background:#fff1e5;border-color:#C2451E;color:#C2451E}
+.chev{font-size:24px;color:#c9b3a2;line-height:1}
+.panel h2{font-size:24px;margin:26px 0 8px;color:#3a2a21}
+.note{color:#7a6a61;line-height:1.8}
+.book-form{display:grid;gap:10px;margin:16px 0}
+.book-form input{width:100%;font:inherit;padding:13px 16px;border:1.5px solid #e5d9cf;border-radius:14px;background:#fff}
+.primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:#C2451E;color:#fff;padding:12px 20px;cursor:pointer;min-height:48px}
+.saved-list{display:grid;gap:10px}
+.saved-item{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #eee0d3;border-radius:16px;padding:12px 14px}
+.saved-item a{flex:1;min-width:0;color:#C2451E;font-weight:800;text-decoration:none;overflow-wrap:anywhere}
+.remove-btn{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#8a3b12;border-radius:999px;padding:8px 14px;cursor:pointer}
+.error{color:#b3261e;font-weight:700}
 .empty{text-align:center;color:#8a7768;padding:28px 0}
 footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{color:#C2451E}
+.bottom-nav{position:fixed;right:0;left:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(255,255,255,.97);border-top:1px solid #eee0d3;box-shadow:0 -8px 24px rgba(90,45,20,.08);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bottom-nav button{font:inherit;font-size:12px;font-weight:700;color:#8a7768;background:transparent;border:0;border-radius:14px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.bottom-nav button svg{width:23px;height:23px}
+.bottom-nav button.on{color:#C2451E;background:#fff1e5}
+.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.primary:focus-visible,.remove-btn:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 </style>
 </head>
 <body><div class="wrap">
@@ -294,21 +320,75 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
   <h1>حجز</h1>
   <p class="sub">اختر الجهة اللي تبغى تحجز عندها</p>
 </header>
+<main id="view-home">
+<div class="filters" id="filters">
 <div class="search"><input id="q" type="search" placeholder="ابحث عن جهة أو خدمة..." aria-label="بحث"></div>
 <div class="chips">${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}">${esc(c.title)}</button>`).join('')}</div>
+</div>
 ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</p>'}
 <p class="empty" id="no-results" hidden>ما ظهرت أي جهة مطابقة لبحثك</p>
+</main>
+<section class="panel" id="view-favorites" hidden>
+<h2>المفضلة</h2>
+<p class="note">الجهات اللي تعلمها بنجمة تنحفظ على هذا الجوال فقط.</p>
+<div class="cards" id="favorites-list"></div>
+<p class="empty" id="favorites-empty">لسا ما علمت أي جهة كمفضلة. اضغط النجمة على بطاقة أي جهة وبتظهر هنا.</p>
+</section>
+<section class="panel" id="view-bookings" hidden>
+<h2>حجوزاتي</h2>
+<p class="note">حجوزاتك المحفوظة هنا على هذا الجوال فقط، بدون حساب وبدون مزامنة. بعد ما تحجز، انسخ رابط إدارة حجزك والصقه هنا عشان تلقاه بسرعة. هذا الرابط خاص بك، لا تشاركه مع أحد.</p>
+<form class="book-form" id="booking-form">
+<input id="booking-url" type="text" inputmode="url" dir="ltr" placeholder="الصق رابط إدارة الحجز هنا" aria-label="رابط إدارة الحجز">
+<button class="primary" type="submit">احفظ في جوالي</button>
+<p class="error" id="booking-error" hidden>هذا مو رابط إدارة حجز صحيح. الصق الرابط اللي ظهر لك بعد الحجز.</p>
+</form>
+<div class="saved-list" id="bookings-list"></div>
+<p class="empty" id="bookings-empty">ما في حجوزات محفوظة على هذا الجوال ذلحين.</p>
+</section>
 <footer>نظام حجز مجاني ومفتوح المصدر بواسطة <a href="https://github.com/tareqaa555-beep/hajz" target="_blank" rel="noopener">Hajz</a></footer>
 </div>
+<nav class="bottom-nav" aria-label="التنقل السفلي">
+<button type="button" data-tab="home" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button>
+<button type="button" data-tab="categories"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>الأقسام</span></button>
+<button type="button" data-tab="favorites"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.9l6-.9z"/></svg><span>المفضلة</span></button>
+<button type="button" data-tab="bookings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>حجوزاتي</span></button>
+</nav>
 <script>
 (() => {
   const q = document.getElementById('q');
   const chips = [...document.querySelectorAll('[data-filter]')];
+  const tabs = [...document.querySelectorAll('[data-tab]')];
+  const homeView = document.getElementById('view-home');
+  const favoritesView = document.getElementById('view-favorites');
+  const bookingsView = document.getElementById('view-bookings');
+  const favoritesList = document.getElementById('favorites-list');
+  const favoritesEmpty = document.getElementById('favorites-empty');
+  const bookingsList = document.getElementById('bookings-list');
+  const bookingsEmpty = document.getElementById('bookings-empty');
+  const bookingForm = document.getElementById('booking-form');
+  const bookingUrl = document.getElementById('booking-url');
+  const bookingError = document.getElementById('booking-error');
+  const FAV_KEY = 'hajz:favorite-entities';
+  const BOOK_KEY = 'hajz:my-bookings';
   let cat = 'all';
+  let tab = 'home';
+
+  function readList(key) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(value) ? value : [];
+    } catch { return []; }
+  }
+  function writeList(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: keep this page working */ }
+  }
+  function favorites() { return readList(FAV_KEY).filter((x) => typeof x === 'string'); }
+  function savedBookings() { return readList(BOOK_KEY).filter((x) => x && typeof x.url === 'string'); }
+
   function apply() {
     const needle = q.value.trim().toLowerCase();
     let anyVisible = false;
-    document.querySelectorAll('.dir-section').forEach((sec) => {
+    homeView.querySelectorAll('.dir-section').forEach((sec) => {
       let visible = 0;
       sec.querySelectorAll('.card').forEach((card) => {
         const okCat = cat === 'all' || card.dataset.category === cat;
@@ -321,13 +401,146 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
     });
     document.getElementById('no-results').hidden = anyVisible;
   }
-  q.addEventListener('input', apply);
-  chips.forEach((chip) => chip.addEventListener('click', () => {
-    chips.forEach((c) => c.classList.remove('on'));
-    chip.classList.add('on');
-    cat = chip.dataset.filter;
+
+  function setChip(next) {
+    cat = next;
+    chips.forEach((chip) => chip.classList.toggle('on', chip.dataset.filter === cat));
     apply();
+  }
+
+  function refreshFavoriteButtons() {
+    const favs = new Set(favorites());
+    document.querySelectorAll('[data-fav]').forEach((btn) => {
+      const on = favs.has(btn.dataset.fav);
+      btn.classList.toggle('on', on);
+      btn.textContent = on ? '★' : '☆';
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const card = btn.closest('.card');
+      const name = card && card.dataset.name ? card.dataset.name : btn.dataset.fav;
+      btn.setAttribute('aria-label', (on ? 'أزل ' : 'أضف ') + name + (on ? ' من المفضلة' : ' إلى المفضلة'));
+    });
+  }
+
+  function renderFavorites() {
+    const favs = favorites();
+    favoritesList.innerHTML = '';
+    favs.forEach((slug) => {
+      const source = homeView.querySelector('.card[data-slug="' + slug + '"]');
+      if (!source) return;
+      favoritesList.appendChild(source.cloneNode(true));
+    });
+    favoritesEmpty.hidden = favoritesList.children.length > 0;
+    refreshFavoriteButtons();
+  }
+
+  function bookingLabel(url) {
+    try {
+      const parsed = new URL(url);
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      const slug = parts[0] === 'e' && parts[1] ? parts[1] : '';
+      return slug ? 'حجز عند ' + slug : 'رابط إدارة الحجز';
+    } catch { return 'رابط إدارة الحجز'; }
+  }
+
+  function renderBookings() {
+    const items = savedBookings();
+    bookingsList.innerHTML = '';
+    items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'saved-item';
+      const link = document.createElement('a');
+      link.href = item.url;
+      link.textContent = item.label || bookingLabel(item.url);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove-btn';
+      remove.textContent = 'حذف';
+      remove.addEventListener('click', () => {
+        writeList(BOOK_KEY, savedBookings().filter((x) => x.url !== item.url));
+        renderBookings();
+      });
+      row.appendChild(link);
+      row.appendChild(remove);
+      bookingsList.appendChild(row);
+    });
+    bookingsEmpty.hidden = items.length > 0;
+  }
+
+  function setTab(next, options) {
+    tab = next;
+    const opts = options || {};
+    tabs.forEach((btn) => {
+      const on = btn.dataset.tab === tab;
+      btn.classList.toggle('on', on);
+      if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+    });
+    const isFavorites = tab === 'favorites';
+    const isBookings = tab === 'bookings';
+    favoritesView.hidden = !isFavorites;
+    bookingsView.hidden = !isBookings;
+    homeView.hidden = isFavorites || isBookings;
+    if (isFavorites) renderFavorites();
+    if (isBookings) renderBookings();
+    if (!opts.keepScroll) {
+      if (tab === 'categories') {
+        document.getElementById('filters').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (q) q.focus({ preventScroll: true });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  }
+
+  function resetHome(nextTab) {
+    q.value = '';
+    setChip('all');
+    setTab(nextTab || 'home');
+  }
+
+  q.addEventListener('input', apply);
+  chips.forEach((chip) => chip.addEventListener('click', () => setChip(chip.dataset.filter)));
+
+  tabs.forEach((btn) => btn.addEventListener('click', () => {
+    const next = btn.dataset.tab;
+    if (next === 'home') resetHome('home');
+    else if (next === 'categories') resetHome('categories');
+    else setTab(next);
   }));
+
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest ? event.target.closest('[data-fav]') : null;
+    if (!btn) return;
+    event.preventDefault();
+    const slug = btn.dataset.fav;
+    const favs = favorites();
+    const next = favs.includes(slug) ? favs.filter((x) => x !== slug) : [...favs, slug];
+    writeList(FAV_KEY, next);
+    refreshFavoriteButtons();
+    if (tab === 'favorites') renderFavorites();
+  });
+
+  bookingForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    bookingError.hidden = true;
+    const raw = bookingUrl.value.trim();
+    let parsed = null;
+    try { parsed = new URL(raw, window.location.origin); } catch { parsed = null; }
+    const okPath = parsed && parsed.origin === window.location.origin && (/^\/e\/[a-z0-9][a-z0-9-]*\/b\/[A-Za-z0-9_-]+$/.test(parsed.pathname) || /^\/b\/[A-Za-z0-9_-]+$/.test(parsed.pathname));
+    if (!okPath) {
+      bookingError.hidden = false;
+      return;
+    }
+    const url = parsed.href;
+    const items = savedBookings().filter((x) => x.url !== url);
+    items.unshift({ url, label: bookingLabel(url), addedAt: new Date().toISOString() });
+    writeList(BOOK_KEY, items);
+    bookingUrl.value = '';
+    renderBookings();
+  });
+
+  refreshFavoriteButtons();
+  renderFavorites();
+  renderBookings();
   apply();
 })();
 </script>

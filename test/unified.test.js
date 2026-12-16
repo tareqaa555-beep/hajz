@@ -152,6 +152,31 @@ test('entity page keeps the current booking design and panel; legacy upload stil
   assert.equal(upload.text.trim(), 'legacy-upload-content');
 });
 
+test('directory bottom navigation, sections, device favorites and device bookings are present only in the customer layer', async () => {
+  const home = await call('GET', '/');
+  assert.equal(home.status, 200);
+  for (const tab of ['home', 'categories', 'favorites', 'bookings']) assert.ok(home.text.includes(`data-tab="${tab}"`), `bottom tab ${tab}`);
+  for (const label of ['الرئيسية', 'الأقسام', 'المفضلة', 'حجوزاتي']) assert.ok(home.text.includes(`<span>${label}</span>`), label);
+  assert.ok(home.text.includes('class="bottom-nav"'));
+  assert.ok(home.text.includes('id="filters"'));
+  assert.ok(home.text.includes('id="view-favorites"'));
+  assert.ok(home.text.includes('id="view-bookings"'));
+  assert.ok(home.text.includes('hajz:favorite-entities'));
+  assert.ok(home.text.includes('hajz:my-bookings'));
+  assert.ok(home.text.includes('احفظ في جوالي'));
+  assert.ok(home.text.includes('data-slug="salon-abood"'));
+  assert.ok(home.text.includes('data-fav="salon-abood"'));
+  assert.ok(home.text.includes('data-filter="clinics"'));
+  const page = await call('GET', '/e/salon-abood');
+  assert.equal(page.status, 200);
+  assert.ok(!page.text.includes('bottom-nav'), 'entity page unchanged: no customer bottom nav');
+  assert.ok(!page.text.includes('data-tab="favorites"'));
+  const admin = await call('GET', '/e/salon-abood/admin');
+  assert.equal(admin.status, 200);
+  assert.ok(!admin.text.includes('bottom-nav'));
+  assert.ok(!admin.text.includes('data-tab="bookings"'));
+});
+
 test('entities are isolated: bookings, slots, admin lists and passwords', async () => {
   const salonBook = await call('POST', '/e/salon-abood/api/bookings', {
     serviceId: 'svc-cut', staffId: 'staff-omar', date: '2026-11-02', start: 600,
