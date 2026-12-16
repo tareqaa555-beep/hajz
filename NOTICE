@@ -1,0 +1,61 @@
+Hajz (حجز) — derivative work
+
+Original project
+----------------
+Hajz is a rebranded copy of Mawid, an open-source appointment booking
+system by mashraf1997:
+
+  https://github.com/mashraf1997/mawid
+  Copyright (c) 2026 mashraf1997
+
+Mawid is distributed under the MIT License. The full, unchanged MIT
+LICENSE text from the original project is kept in this repository
+(see LICENSE) and continues to apply to the original code. Use of the
+MIT License does not imply endorsement of this derivative by the
+original author.
+
+Changes in this repository (Creative Media, December 2026)
+----------------------------------------------------------
+Branding and presentation:
+  - Product name changed to Hajz / «حجز» (visible titles, admin,
+    manifest, "powered by" footer, README files, package name).
+  - New logo: public/img/icon.svg (calendar with binder dots, a
+    confirmation check and a time badge ), with icon-192.png and
+    icon-512.png generated from the same artwork.
+  - New colour palette, replacing the upstream defaults: primary
+    coral #C2451E, logo gradient #FF8A3D -> #C2451E, accent #FFD23F.
+    This is a Hajz identity, not the Creative Media navy/gold identity.
+  - Default UI colour, store default colour and demo colour updated
+    to the new primary colour.
+
+Bounded localisation for the Yemeni market:
+  - Default currency changed from EGP to YER (demo Arabic currency
+    symbol «ر.ي»); businesses can still set any currency in settings.
+
+Deployment identifiers (fresh installs):
+  - Docker service / GHCR image renamed mawid -> hajz
+    (ghcr.io/tareqaa555-beep/hajz), compose volumes mawid-data ->
+    hajz-data, examples updated accordingly.
+  - WhatsApp Cloud API template defaults renamed mawid_confirmed ->
+    hajz_confirmed and mawid_reminder -> hajz_reminder. Create the
+    templates with these names in Meta before enabling automatic
+    messages on a new deployment.
+  - Internal same-origin header X-Mawid -> X-Hajz, browser storage
+    keys, the booking-page window.HAJZ bootstrap global and the
+    preview postMessage type renamed mawid-* -> hajz-*,
+    backup download files renamed hajz-backup-*.json.
+  - Backup payloads now export app: "hajz". Restore still accepts
+    upstream Mawid backups (app: "mawid") for compatibility.
+
+Everything else — the availability/booking engine, customer booking
+page, business admin, agency (hub) mode, manual deposits and optional
+Paymob/Stripe payments, WhatsApp reminders, Telegram notifications,
+JSON-file storage and the security model — is substantially the
+upstream Mawid codebase, lightly rebranded rather than rewritten.
+
+Maintaining this fork (upstream fixes, tests, security updates) is
+the responsibility of the maintainer of this repository.
+
+«حجز» نسخة معاد تسميتها من Mawid المفتوح المصدر (MIT) بواسطة
+كريتيف ميديا، بشعار جديد وألوان جديدة وعملة افتراضية بالريال
+اليمني. حقوق الكود الأصلي محفوظة لصاحبه كما في ملف LICENSE.
