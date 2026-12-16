@@ -178,7 +178,15 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.ok(home.text.includes('class="cat-item"'), 'categories index item');
   assert.ok(home.text.includes('data-filter="all" aria-pressed="true"'), 'default chip pressed');
   assert.ok(home.text.includes('data-filter="clinics" aria-pressed="false"'), 'inactive chip not pressed');
-  assert.ok(home.text.includes('scroll-margin-top:166px'), 'section headings clear the sticky filters');
+  assert.ok(home.text.includes('scroll-margin-top:238px'), 'section headings clear the sticky topbar and filters');
+  assert.ok(home.text.includes('class="topbar" id="topbar"'), 'compact sticky top bar replaces the hero');
+  assert.ok(home.text.includes('brand-logo'), 'small brand logo in the top bar');
+  assert.ok(home.text.includes('brand-name'), 'brand name beside the logo');
+  assert.ok(home.text.includes('topbar{position:sticky'), 'top bar sticks');
+  assert.ok(home.text.includes("addEventListener('scroll'"), 'top bar subtitle shrinks on scroll');
+  assert.ok(home.text.includes('scroll-snap-type:x proximity'), 'chips snap while scrolling');
+  assert.ok(home.text.includes('mask-image:linear-gradient(to left'), 'soft fade hints more chips');
+  assert.ok(!home.text.includes('<h1>حجز</h1>'), 'no giant centered hero heading');
   assert.ok(home.text.includes("querySelectorAll('[data-cat-go]')"), 'categories index wired to chip filter');
   assert.ok(home.text.includes('scrollToSection'), 'section selection scrolls to its heading');
   assert.ok(home.text.includes('status-badge'));
@@ -198,8 +206,8 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.equal(admin.status, 200);
   assert.ok(!admin.text.includes('bottom-nav'));
   assert.ok(!admin.text.includes('data-tab="bookings"'));
-  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count') && !page.text.includes('cat-index'), 'entity page has no directory dock pieces');
-  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search') && !admin.text.includes('cat-index'), 'admin panel has no directory dock pieces');
+  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count') && !page.text.includes('cat-index') && !page.text.includes('id="topbar"'), 'entity page has no directory dock pieces');
+  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search') && !admin.text.includes('cat-index') && !admin.text.includes('id="topbar"'), 'admin panel has no directory dock pieces');
 });
 
 test('entities are isolated: bookings, slots, admin lists and passwords', async () => {
