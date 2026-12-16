@@ -317,6 +317,111 @@ test('central owner panel: login, suspend hides entity, create and delete', asyn
   assert.ok(fs.readdirSync(path.join(dir, 'trash')).length > 0, 'deleted tenant dir moved to trash, not hard-deleted');
 });
 
+test('join requests: public form, validation, central-only list, centered two-tone directory', async () => {
+  const postForm = async (url, fields) => {
+    const res = await fetch(base + url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields).toString(),
+    });
+    return { status: res.status, text: await res.text() };
+  };
+  const readRequests = () => {
+    const f = path.join(dir, 'join-requests.json');
+    if (!fs.existsSync(f)) return [];
+    const data = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return Array.isArray(data) ? data : data.requests || [];
+  };
+
+  const home = await call('GET', '/');
+  assert.equal(home.status, 200);
+  assert.ok(home.text.includes('عندك جهة وتبغى تنضم لحجز؟'), 'directory join entry heading');
+  assert.ok(home.text.includes('class="join-btn" href="/join"'), 'directory join entry links to /join');
+  // Centered sections (directory layer only).
+  assert.ok(home.text.includes('.cat-tile{position:relative;font:inherit;text-align:center;align-items:center;'), 'category tiles centered');
+  assert.ok(home.text.includes('margin-inline:auto'), 'category icon centered');
+  assert.ok(home.text.includes('.cat-name{width:100%;text-align:center;'), 'category name centered');
+  assert.ok(home.text.includes('.cat-count{width:100%;text-align:center;'), 'category count centered');
+  assert.ok(home.text.includes('.cat-hint{width:100%;text-align:center;'), 'category hint centered');
+  assert.ok(home.text.includes('.cat-chev{position:absolute;left:50%;transform:translateX(-50%);'), 'category chevron centered below hint');
+  assert.ok(home.text.includes('.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21;text-align:center}'), 'categories heading centered');
+  assert.ok(home.text.includes('.sec-title{text-align:center}'), 'home section headings centered');
+  // Two-tone Hajz gradient: full pair for decorative icon, darkened first stop for white text.
+  assert.ok(home.text.includes('--hajz-grad:linear-gradient(135deg,#FF8A3D,#C2451E)'), 'full two-tone gradient defined');
+  assert.ok(home.text.includes('--hajz-grad-text:linear-gradient(135deg,#B95418,#C2451E)'), 'darkened text gradient defined for readable white text');
+  assert.ok(home.text.includes('.chip.on{background:var(--hajz-grad-text);'), 'active chip uses two-tone gradient');
+  assert.ok(home.text.includes('.sec-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--hajz-grad-text);'), 'section pill uses two-tone gradient and centers');
+  assert.ok(home.text.includes('.cat-tile.on .cat-ic{background:var(--hajz-grad);'), 'selected tile icon uses full gradient');
+  assert.ok(home.text.includes('.bottom-nav button.on{color:#fff;background:var(--hajz-grad-text);'), 'active bottom tab uses two-tone gradient');
+  assert.ok(home.text.includes('.join-btn{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);'), 'join button uses two-tone gradient');
+
+  const form = await call('GET', '/join');
+  assert.equal(form.status, 200);
+  for (const field of ['businessName', 'type', 'city', 'requesterName', 'whatsapp', 'services', 'notes']) {
+    assert.ok(form.text.includes('name="' + field + '"'), 'join form field ' + field);
+  }
+  assert.ok(form.text.includes('اطلب إضافة جهتك'), 'join form heading');
+  assert.ok(form.text.includes('تُستخدم فقط لمراجعة طلب الإضافة'), 'join privacy notice');
+  assert.ok(form.text.includes('--hajz-grad-text:linear-gradient(135deg,#B95418,#C2451E)'), 'join page uses two-tone gradient');
+  assert.ok(form.text.includes('.primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);'), 'join submit button uses two-tone gradient');
+
+  const beforeInvalid = readRequests().length;
+  const invalid = await postForm('/join', {
+    businessName: 'محل مرفوض تجريبي', type: 'salon', city: 'صنعاء',
+    requesterName: 'صاحب الطلب', whatsapp: '123', services: 'خدمات قص وصبغة',
+  });
+  assert.equal(invalid.status, 400);
+  assert.ok(invalid.text.includes('اكتب رقم واتساب صحيح للتواصل'), 'invalid WhatsApp rejected with Arabic error');
+  assert.equal(readRequests().length, beforeInvalid, 'invalid request is not saved');
+
+  const evilName = '<script>alert(1)</script> محل آمن';
+  const valid = await postForm('/join', {
+    businessName: evilName, type: 'clinic', city: 'صنعاء، شارع حدة',
+    requesterName: 'صاحب طلب تجريبي', whatsapp: '+967777000111',
+    services: 'معاينة وتنظيف أسنان', notes: 'ملاحظة تجريبية محلية',
+  });
+  assert.equal(valid.status, 200);
+  assert.ok(valid.text.includes('تم استلام طلبك'), 'Yemeni success page shown');
+  const saved = readRequests();
+  assert.equal(saved.length, beforeInvalid + 1, 'valid local request persisted under DATA_DIR');
+  const item = saved.find((r) => r.whatsapp === '+967777000111');
+  assert.ok(item && item.status === 'new' && item.businessName === evilName, 'valid request stored locally with new status');
+  assert.ok(fs.existsSync(path.join(dir, 'join-requests.json')), 'join-requests.json created in temp data dir');
+
+  const home2 = await call('GET', '/');
+  assert.ok(!home2.text.includes(evilName) && !home2.text.includes('967777000111'), 'request data never appears on public directory');
+  const page = await call('GET', '/e/salon-abood');
+  assert.equal(page.status, 200);
+  assert.ok(!page.text.includes(evilName) && !page.text.includes('967777000111'), 'request data never appears on entity page');
+  assert.ok(!page.text.includes('hajz-grad') && !page.text.includes('name="businessName"') && !page.text.includes('عندك جهة وتبغى تنضم'), 'entity page has no join or gradient pieces');
+  const admin = await call('GET', '/e/salon-abood/admin');
+  assert.equal(admin.status, 200);
+  assert.ok(!admin.text.includes('hajz-grad') && !admin.text.includes('name="businessName"') && !admin.text.includes('join-request'), 'shop admin has no join or gradient pieces');
+
+  const unauth = await call('GET', '/api/central/join-requests');
+  assert.equal(unauth.status, 401, 'central join list requires owner login');
+  const list = await call('GET', '/api/central/join-requests', undefined, { cookie: centralCookie });
+  assert.equal(list.status, 200);
+  assert.ok(list.json.requests.some((r) => r.id === item.id && r.status === 'new'), 'owner list shows the new request');
+
+  const centralJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'central.js'), 'utf8');
+  assert.ok(centralJs.includes('esc(v.businessName)'), 'central panel escapes business name before rendering');
+  assert.ok(centralJs.includes('طلبات الإضافة'), 'central panel has join requests section');
+  assert.ok(centralJs.includes('https://wa.me/'), 'owner-only WhatsApp link in central panel');
+
+  const reviewed = await call('PUT', '/api/central/join-requests/' + item.id, { status: 'reviewed' }, { cookie: centralCookie });
+  assert.equal(reviewed.status, 200, JSON.stringify(reviewed.json));
+  assert.equal(reviewed.json.status, 'reviewed');
+  const afterReview = await call('GET', '/api/central/join-requests', undefined, { cookie: centralCookie });
+  assert.ok(afterReview.json.requests.some((r) => r.id === item.id && r.status === 'reviewed'), 'status change persisted');
+
+  const removed = await call('DELETE', '/api/central/join-requests/' + item.id, {}, { cookie: centralCookie });
+  assert.equal(removed.status, 200, JSON.stringify(removed.json));
+  const afterDelete = await call('GET', '/api/central/join-requests', undefined, { cookie: centralCookie });
+  assert.ok(!afterDelete.json.requests.some((r) => r.id === item.id), 'delete removes the request');
+  assert.equal(readRequests().length, beforeInvalid, 'storage back to pre-test count after delete');
+});
+
 test('central panel stays locked when no central password is configured', async () => {
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hajz-unified-locked-'));
   const lockedApp = createUnifiedApp({ dataDir: dir2, createApp, clock: () => clock, centralPassword: '', seedDemo: false, quiet: true });

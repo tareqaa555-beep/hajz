@@ -23,7 +23,7 @@ const { hueFor } = require('./theme');
 const { LANGS } = require('./i18n');
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
-const RESERVED = new Set(['admin', 'e', 'api', 'b', 'hub', 'uploads', 'www', 'app', 'mail', 'static', 'cdn', 'ftp', 'ns1', 'ns2', 'central']);
+const RESERVED = new Set(['admin', 'e', 'api', 'b', 'hub', 'uploads', 'www', 'app', 'mail', 'static', 'cdn', 'ftp', 'ns1', 'ns2', 'central', 'join']);
 const CITY_TYPES = ['barber', 'salon', 'clinic', 'coach', 'other'];
 const TYPE_LABELS = { barber: 'حلاق', salon: 'صالون تجميل', clinic: 'عيادة', coach: 'مدرب / كوتش', other: 'خدمات أخرى' };
 const SECTIONS = [
@@ -105,6 +105,37 @@ function createUnifiedApp(o = {}) {
   const byId = (id) => db.entities.find((e) => e.id === id) || null;
   const sortedEntities = () => [...db.entities].sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
   const nextSort = () => db.entities.reduce((m, e) => Math.max(m, e.sort || 0), 0) + 1;
+
+  // ---------- join requests (public form -> central owner panel only) ----------
+  const joinFile = path.join(dataDir, 'join-requests.json');
+  function readJoinRequests() {
+    const data = readJson(joinFile);
+    if (!data) return [];
+    const list = Array.isArray(data) ? data : data.requests;
+    return Array.isArray(list) ? list : [];
+  }
+  function saveJoinRequests(list) {
+    fs.mkdirSync(dataDir, { recursive: true });
+    writeJsonAtomic(joinFile, { version: 1, requests: list });
+  }
+  function validateJoinRequest(input) {
+    const b = input || {};
+    const businessName = clean(b.businessName, 80);
+    const requesterName = clean(b.requesterName, 80);
+    const city = clean(b.city, 120);
+    const type = clean(b.type, 20);
+    const services = clean(b.services, 300);
+    const notes = clean(b.notes, 500);
+    const whatsapp = clean(b.whatsapp, 40).replace(/[\s()-]/g, '');
+    const bad = (error) => ({ error });
+    if (businessName.length < 2) return bad('اكتب اسم الجهة لو سمحت');
+    if (!CITY_TYPES.includes(type)) return bad('اختار نوع الجهة من القائمة');
+    if (city.length < 2) return bad('اكتب المدينة أو العنوان لو سمحت');
+    if (requesterName.length < 2) return bad('اكتب اسم صاحب الطلب لو سمحت');
+    if (!/^\+?\d{8,15}$/.test(whatsapp)) return bad('اكتب رقم واتساب صحيح للتواصل');
+    if (services.length < 3) return bad('اكتب نبذة مختصرة عن الخدمات');
+    return { value: { businessName, type, city, requesterName, whatsapp, services, notes } };
+  }
 
   // ---------- one-time migration from the single-business layout ----------
   // Legacy files at the data root stay untouched as a backup; the salon
@@ -273,15 +304,15 @@ function createUnifiedApp(o = {}) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
+*{box-sizing:border-box}:root{--hajz-grad:linear-gradient(135deg,#FF8A3D,#C2451E);--hajz-grad-text:linear-gradient(135deg,#B95418,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
 .wrap{max-width:860px;margin:0 auto;padding:12px 16px calc(132px + env(safe-area-inset-bottom))}
 .topbar{position:sticky;top:0;z-index:50;height:64px;display:flex;align-items:center;gap:10px;padding:0 14px;margin:0 -4px 10px;border-radius:20px;background:rgba(250,246,242,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(90,45,20,.07);transition:box-shadow .2s ease}.topbar.scrolled{box-shadow:0 10px 26px rgba(90,45,20,.14)}.brand{display:flex;align-items:center;gap:10px;flex:0 0 auto}.brand-logo{width:40px;height:40px;border-radius:12px;display:block}.brand-name{font-size:22px;font-weight:800;color:#C2451E;line-height:1.1}.sub{margin:0;color:#7a6a61;font-size:13.5px;line-height:1.45;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s ease,max-width .2s ease,margin .2s ease}.topbar.scrolled .sub{opacity:0;max-width:0;margin-inline-start:0}@media (prefers-reduced-motion: reduce){.topbar,.sub{transition:none!important}}
 .filters{position:sticky;top:72px;z-index:40;margin:4px 0 6px;padding:10px;border-radius:24px;background:rgba(250,246,242,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(90,45,20,.08);scroll-margin-top:12px}
 .search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#8a7768;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(90,45,20,.05)}.clear-search{position:absolute;inset-inline-end:8px;width:40px;height:40px;border-radius:999px;border:0;background:#fff1e5;color:#8a4a2b;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
 .chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:10px 6px 4px;scroll-padding-inline:6px;scroll-snap-type:x proximity;mask-image:linear-gradient(to left,#000 88%,transparent);-webkit-mask-image:linear-gradient(to left,#000 88%,transparent);scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
 .chip{scroll-snap-align:start;font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:8px 18px;cursor:pointer;min-height:44px;flex:0 0 auto;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
-.chip.on{background:#C2451E;border-color:#C2451E;color:#fff}
-.dir-section{scroll-margin-top:238px}.cat-index{margin:14px 0 4px;scroll-margin-top:238px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21}.cat-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat-tile{position:relative;font:inherit;text-align:start;display:flex;flex-direction:column;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px 14px 26px;min-height:134px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}.cat-tile:active{transform:scale(.98)}.cat-tile.on{border-color:#C2451E;background:#fff5ee;box-shadow:0 10px 24px rgba(194,69,30,.16)}.cat-ic{width:46px;height:46px;border-radius:14px;background:#fff1e5;color:#C2451E;display:grid;place-items:center;margin-bottom:8px}.cat-ic svg{width:24px;height:24px}.cat-tile.on .cat-ic{background:#C2451E;color:#fff}.cat-name{font-size:16.5px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-count{color:#C2451E;font-size:12.5px;font-weight:800;margin-top:1px}.cat-hint{color:#8a7768;font-size:12.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-chev{position:absolute;inset-inline-end:12px;bottom:9px;font-size:20px;line-height:1;color:#C2451E;font-weight:800}.cat-pick{position:absolute;top:10px;inset-inline-end:10px;background:#C2451E;color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;line-height:1.4}.cat-pick[hidden]{display:none}@media(max-width:359px){.cat-list{grid-template-columns:1fr}}.dir-section h2{margin:30px 0 12px;font-size:20px}.sec-pill{display:inline-flex;align-items:center;gap:9px;background:#C2451E;color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
+.chip.on{background:var(--hajz-grad-text);border-color:#C2451E;color:#fff}
+.dir-section{scroll-margin-top:238px}.cat-index{margin:14px 0 4px;scroll-margin-top:238px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21;text-align:center}.cat-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat-tile{position:relative;font:inherit;text-align:center;align-items:center;display:flex;flex-direction:column;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px 14px 26px;min-height:134px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}.cat-tile:active{transform:scale(.98)}.cat-tile.on{border-color:#C2451E;background:#fff5ee;box-shadow:0 10px 24px rgba(194,69,30,.16)}.cat-ic{width:46px;height:46px;border-radius:14px;background:#fff1e5;color:#C2451E;display:grid;place-items:center;margin-inline:auto;margin-bottom:8px}.cat-ic svg{width:24px;height:24px}.cat-tile.on .cat-ic{background:var(--hajz-grad);color:#fff}.cat-name{width:100%;text-align:center;font-size:16.5px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-count{width:100%;text-align:center;color:#C2451E;font-size:12.5px;font-weight:800;margin-top:1px}.cat-hint{width:100%;text-align:center;color:#8a7768;font-size:12.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-chev{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;font-size:20px;line-height:1;color:#C2451E;font-weight:800}.cat-pick{position:absolute;top:10px;inset-inline-end:10px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;line-height:1.4}.cat-pick[hidden]{display:none}@media(max-width:359px){.cat-list{grid-template-columns:1fr}}.dir-section h2{margin:30px 0 12px;font-size:20px;text-align:center}.sec-title{text-align:center}.sec-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
 .cards{display:grid;gap:10px}
 @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
 .card{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px;color:inherit;box-shadow:0 6px 20px rgba(90,45,20,.06);transition:transform .15s ease,box-shadow .15s ease}
@@ -299,19 +330,23 @@ function createUnifiedApp(o = {}) {
 .note{color:#7a6a61;line-height:1.8}
 .book-form{display:grid;gap:10px;margin:16px 0}
 .book-form input{width:100%;font:inherit;padding:13px 16px;border:1.5px solid #e5d9cf;border-radius:14px;background:#fff}
-.primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:#C2451E;color:#fff;padding:12px 20px;cursor:pointer;min-height:48px}
+.primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 20px;cursor:pointer;min-height:48px}
 .saved-list{display:grid;gap:10px}
 .saved-item{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #eee0d3;border-radius:16px;padding:12px 14px}
 .saved-item a{flex:1;min-width:0;color:#C2451E;font-weight:800;text-decoration:none;overflow-wrap:anywhere}
 .remove-btn{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#8a3b12;border-radius:999px;padding:8px 14px;cursor:pointer}
 .error{color:#b3261e;font-weight:700}
-.empty{text-align:center;color:#8a7768;padding:34px 18px}.empty-icon{display:grid;place-items:center;color:#C2451E;margin-bottom:12px}.empty-icon svg{width:38px;height:38px}.empty-action{margin-top:14px;font:inherit;font-weight:800;border:0;border-radius:999px;background:#C2451E;color:#fff;padding:10px 22px;min-height:44px;cursor:pointer}
+.empty{text-align:center;color:#8a7768;padding:34px 18px}.empty-icon{display:grid;place-items:center;color:#C2451E;margin-bottom:12px}.empty-icon svg{width:38px;height:38px}.empty-action{margin-top:14px;font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:10px 22px;min-height:44px;cursor:pointer}
+.join-cta{margin:26px 0 4px;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 6px 20px rgba(90,45,20,.06)}
+.join-cta h2{margin:0 0 8px;font-size:20px;color:#3a2a21}
+.join-cta p{margin:0 auto 16px;color:#7a6a61;line-height:1.8;max-width:520px}
+.join-btn{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 26px;min-height:48px;text-decoration:none;box-shadow:0 8px 18px rgba(194,69,30,.25)}
 footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{color:#C2451E}
 .bottom-nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:560px;margin-inline:auto;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid #f0e2d3;border-radius:28px;box-shadow:0 16px 36px rgba(90,45,20,.18);padding:8px}
 .bottom-nav button{font:inherit;font-size:12px;font-weight:800;color:#7a6a61;background:transparent;border:0;border-radius:20px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;white-space:nowrap;transition:background .15s ease,color .15s ease}
 .bottom-nav button svg{width:23px;height:23px}
-.bottom-nav button.on{color:#fff;background:#C2451E;box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
-.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-tile:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-tile{transition:none!important}.card:active,.cat-tile:active{transform:none!important}}
+.bottom-nav button.on{color:#fff;background:var(--hajz-grad-text);box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
+.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-tile:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.join-btn:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-tile{transition:none!important}.card:active,.cat-tile:active{transform:none!important}}
 </style>
 </head>
 <body><div class="wrap">
@@ -329,6 +364,11 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 <div class="cat-list">${bySection.map(({ sec, items }) => `<button type="button" class="cat-tile" data-cat-go="${esc(sec.key)}" data-cat-tile="${esc(sec.key)}" aria-pressed="false" aria-label="${esc(sec.title)}، ${esc(countLabel(items.length))}"><span class="cat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${sec.icon}</svg></span><span class="cat-pick" data-cat-pick hidden>مختار</span><span class="cat-name">${esc(sec.title)}</span><span class="cat-count">${esc(countLabel(items.length))}</span><span class="cat-hint">${esc(sec.hint)}</span><span class="cat-chev" aria-hidden="true">‹</span></button>`).join('')}</div>
 </div>
 ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</p>'}
+<section class="join-cta" aria-labelledby="join-cta-title">
+<h2 id="join-cta-title">عندك جهة وتبغى تنضم لحجز؟</h2>
+<p>اطلب الإضافة وخلي جهاتك تظهر في الدليل والزبائن يحجزون عندك من نفس المكان. الطلب للمراجعة والتواصل فقط، وبدون حساب.</p>
+<a class="join-btn" href="/join">اطلب إضافة جهتك</a>
+</section>
 <div class="empty" id="no-results" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>ما ظهرت أي جهة مطابقة لبحثك<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
 </main>
 <section class="panel" id="view-favorites" hidden>
@@ -592,6 +632,72 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
 </html>`;
   }
 
+  function renderJoinPage(opts = {}) {
+    const v = opts.values || {};
+    const selected = String(v.type || 'salon');
+    const options = CITY_TYPES.map((t) => `<option value="${esc(t)}"${t === selected ? ' selected' : ''}>${esc(TYPE_LABELS[t] || t)}</option>`).join('');
+    const body = opts.success ? `
+      <div class="success-icon" aria-hidden="true">✓</div>
+      <h1>تم استلام طلبك</h1>
+      <p class="note">شكرًا لطلبك الانضمام إلى حجز.</p>
+      <p class="note">بنراجع طلبك ونتواصل معك على رقم الواتساب اللي كتبته إذا احتجنا أي تفاصيل إضافية. ما نقدر نوعدك بموعد محدد للمراجعة ذلحين.</p>
+      <p><a class="back-link" href="/">ارجع لدليل حجز</a></p>` : `
+      <h1>اطلب إضافة جهتك</h1>
+      <p class="note">عبّي البيانات التالية وسنراجع طلبك للانضمام إلى حجز. هذا الطلب لا يفتح حسابًا ولا يضيف جهتك تلقائيًا؛ الإضافة تتم بعد المراجعة والتواصل معك.</p>
+      ${opts.error ? `<p class="error" role="alert">${esc(opts.error)}</p>` : ''}
+      <form class="join-form" method="post" action="/join">
+        <label>اسم الجهة<input name="businessName" required maxlength="80" value="${esc(v.businessName || '')}" autocomplete="organization" placeholder="مثال: صالون النور"></label>
+        <label>نوع الجهة<select name="type" required>${options}</select></label>
+        <label>المدينة أو العنوان<input name="city" required maxlength="120" value="${esc(v.city || '')}" autocomplete="address-level2" placeholder="مثال: صنعاء، شارع حدة"></label>
+        <label>اسم صاحب الطلب<input name="requesterName" required maxlength="80" value="${esc(v.requesterName || '')}" autocomplete="name" placeholder="الاسم الكريم"></label>
+        <label>رقم واتساب للتواصل<input name="whatsapp" required maxlength="40" value="${esc(v.whatsapp || '')}" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="+9677xxxxxxxx"></label>
+        <label>نبذة مختصرة عن الخدمات<textarea name="services" required maxlength="300" rows="3" placeholder="مثال: قص وصبغة وعناية بالشعر">${esc(v.services || '')}</textarea></label>
+        <label>ملاحظات (اختياري)<textarea name="notes" maxlength="500" rows="3" placeholder="أي شيء تحب تقوله لنا">${esc(v.notes || '')}</textarea></label>
+        <p class="privacy">بياناتك تُستخدم فقط لمراجعة طلب الإضافة والتواصل معك بشأنه، ولا تظهر في أي صفحة عامة.</p>
+        <button class="primary" type="submit">أرسل طلب الإضافة</button>
+      </form>
+      <p><a class="back-link" href="/">ارجع لدليل حجز</a></p>`;
+    return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>طلب إضافة جهة — حجز</title>
+<meta name="description" content="اطلب إضافة جهتك إلى دليل حجز">
+<meta name="theme-color" content="#C2451E">
+<link rel="icon" href="/img/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box}:root{--hajz-grad-text:linear-gradient(135deg,#B95418,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
+.wrap{max-width:640px;margin:0 auto;padding:14px 16px calc(36px + env(safe-area-inset-bottom))}
+.topbar{display:flex;align-items:center;gap:10px;padding:6px 2px 14px}
+.brand-logo{width:40px;height:40px}
+.brand-name{font-size:22px;font-weight:800;color:#C2451E}
+.card{background:#fff;border:1.5px solid #f0e2d3;border-radius:24px;padding:24px 18px;box-shadow:0 6px 20px rgba(90,45,20,.06);text-align:center}
+h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
+.note{color:#7a6a61;line-height:1.9;margin:0 0 14px}
+.join-form{display:grid;gap:14px;text-align:start;margin-top:8px}
+.join-form label{display:grid;gap:6px;font-weight:700;font-size:14px;color:#3a2a21}
+.join-form input,.join-form select,.join-form textarea{width:100%;font:inherit;font-size:16px;padding:13px 16px;border:1.5px solid #e5d9cf;border-radius:14px;background:#fff;color:#2b211c}
+.join-form textarea{resize:vertical;line-height:1.7}
+.join-form input:focus,.join-form select:focus,.join-form textarea:focus{outline:3px solid #ffd23f;outline-offset:2px;border-color:#C2451E}
+.primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:13px 24px;cursor:pointer;min-height:52px;width:100%}
+.primary:focus-visible,.back-link:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+.privacy{margin:0;color:#8a7768;font-size:13px;line-height:1.8;background:#faf1e8;border-radius:14px;padding:10px 14px}
+.error{color:#b3261e;font-weight:700;background:#fdecea;border-radius:14px;padding:11px 14px;line-height:1.7}
+.success-icon{width:64px;height:64px;margin:6px auto 10px;border-radius:999px;background:#e7f6ee;color:#146c43;display:grid;place-items:center;font-size:34px;font-weight:800}
+.back-link{color:#C2451E;font-weight:800;text-decoration:none;display:inline-block;padding:10px}
+</style>
+</head>
+<body><div class="wrap">
+<header class="topbar"><img class="brand-logo" src="/img/icon.svg" alt=""><span class="brand-name">حجز</span></header>
+<main class="card">${body}</main>
+</div></body>
+</html>`;
+  }
+
   function simplePage(title, bodyHtml) {
     return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="/img/icon.svg"><style>body{margin:0;font-family:system-ui,sans-serif;background:#faf6f2;color:#3a2a21;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px}h1{font-size:22px}a{color:#C2451E;font-weight:700}</style></head><body><div>${bodyHtml}</div></body></html>`;
   }
@@ -623,6 +729,29 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   app.get('/', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.type('html').send(renderDirectory());
+  });
+
+  app.get('/join', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(renderJoinPage());
+  });
+
+  app.post('/join', express.urlencoded({ extended: false, limit: '20kb' }), (req, res) => {
+    const checked = validateJoinRequest(req.body || {});
+    if (checked.error) {
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.status(400).type('html').send(renderJoinPage({ values: req.body || {}, error: checked.error }));
+    }
+    const list = readJoinRequests();
+    list.push({
+      id: crypto.randomBytes(8).toString('hex'),
+      ...checked.value,
+      status: 'new',
+      createdAt: new Date().toISOString(),
+    });
+    saveJoinRequests(list);
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.type('html').send(renderJoinPage({ success: true }));
   });
 
   app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').send(JSON.stringify({
@@ -764,6 +893,29 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   };
 
   central.get('/entities', (req, res) => res.json({ entities: sortedEntities().map((e) => publicView(e)) }));
+
+  central.get('/join-requests', (req, res) => {
+    return res.json({ requests: [...readJoinRequests()].reverse() });
+  });
+
+  central.put('/join-requests/:id', (req, res) => {
+    const status = clean((req.body || {}).status, 20);
+    if (!['new', 'reviewed'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
+    const list = readJoinRequests();
+    const item = list.find((x) => x.id === req.params.id);
+    if (!item) return res.status(404).json({ error: 'not_found' });
+    item.status = status;
+    saveJoinRequests(list);
+    return res.json(item);
+  });
+
+  central.delete('/join-requests/:id', (req, res) => {
+    const list = readJoinRequests();
+    const next = list.filter((x) => x.id !== req.params.id);
+    if (next.length === list.length) return res.status(404).json({ error: 'not_found' });
+    saveJoinRequests(next);
+    return res.json({ ok: true });
+  });
 
   central.post('/entities', (req, res) => {
     const b = req.body || {};

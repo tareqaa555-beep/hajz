@@ -78,8 +78,32 @@
     </div>`;
   }
 
+  function joinRequestRow(v) {
+    const waDigits = String(v.whatsapp || '').replace(/[^\d]/g, '');
+    const created = esc(String(v.createdAt || '').replace('T', ' ').slice(0, 16));
+    const statusLabel = v.status === 'reviewed' ? 'تمت المراجعة' : 'جديد';
+    const wa = waDigits.length >= 8
+      ? ` · <a href="https://wa.me/${esc(waDigits)}" target="_blank" rel="noopener" dir="ltr">${esc(v.whatsapp)}</a>`
+      : ` · ${esc(v.whatsapp || '')}`;
+    return `<div class="entity join-request" data-join-id="${esc(v.id)}">
+      <div><b>${esc(v.businessName)}</b> <span class="muted">${esc(TYPE_LABELS[v.type] || v.type || '')}</span> <span class="badge">${statusLabel}</span></div>
+      <p class="muted" style="margin:4px 0 10px">${created}${v.city ? ` · ${esc(v.city)}` : ''}${wa}</p>
+      <p style="margin:4px 0"><span class="muted">صاحب الطلب:</span> ${esc(v.requesterName || '')}</p>
+      ${v.services ? `<p style="margin:4px 0"><span class="muted">الخدمات:</span> ${esc(v.services)}</p>` : ''}
+      ${v.notes ? `<p style="margin:4px 0"><span class="muted">ملاحظات:</span> ${esc(v.notes)}</p>` : ''}
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" data-join-toggle>${v.status === 'reviewed' ? 'إرجاع كجديد' : 'تعليم كتمت المراجعة'}</button>
+        <button type="button" class="btn danger sm" data-join-delete>حذف الطلب</button>
+      </div>
+    </div>`;
+  }
+
   async function renderPanel() {
-    const { entities } = await api('GET', '/api/central/entities');
+    const [{ entities }, { requests }] = await Promise.all([
+      api('GET', '/api/central/entities'),
+      api('GET', '/api/central/join-requests'),
+    ]);
+    const joinRequests = Array.isArray(requests) ? requests : [];
     app.innerHTML = `
     <div class="card">
       <h2>إضافة جهة جديدة</h2>
@@ -97,6 +121,10 @@
         <div><button class="btn" type="submit">إضافة جهة</button></div>
       </form>
       <p class="muted">رابط صفحة كل جهة بيكون /e/&lt;slug&gt; ولوحتها /e/&lt;slug&gt;/admin</p>
+    </div>
+    <div class="card">
+      <h2>طلبات الإضافة</h2>
+      ${joinRequests.length ? joinRequests.map(joinRequestRow).join('') : '<p class="muted">ما في طلبات إضافة بعد</p>'}
     </div>
     <div class="card">
       <h2>الجهات</h2>
@@ -150,6 +178,25 @@
         if (typed === null) return;
         try {
           await api('DELETE', `/api/central/entities/${encodeURIComponent(id)}`, { confirm: typed.trim() });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+    });
+
+    app.querySelectorAll('.join-request').forEach((row) => {
+      const id = row.dataset.joinId;
+      const view = joinRequests.find((v) => v.id === id);
+      if (!view) return;
+      row.querySelector('[data-join-toggle]').addEventListener('click', async () => {
+        try {
+          await api('PUT', `/api/central/join-requests/${encodeURIComponent(id)}`, { status: view.status === 'reviewed' ? 'new' : 'reviewed' });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+      row.querySelector('[data-join-delete]').addEventListener('click', async () => {
+        if (!confirm('حذف طلب الإضافة هذا من اللوحة؟')) return;
+        try {
+          await api('DELETE', `/api/central/join-requests/${encodeURIComponent(id)}`);
           renderPanel();
         } catch (err) { showError(err); }
       });
