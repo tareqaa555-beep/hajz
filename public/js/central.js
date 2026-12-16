@@ -1,0 +1,172 @@
+(() => {
+  'use strict';
+  const app = document.getElementById('app');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const TYPE_LABELS = { barber: 'حلاق', salon: 'صالون تجميل', clinic: 'عيادة', coach: 'مدرب / كوتش', other: 'خدمات أخرى' };
+
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'same-origin',
+    });
+    let data = {};
+    try { data = await res.json(); } catch { /* empty */ }
+    if (!res.ok) throw Object.assign(new Error(data.error || 'error'), { code: data.error });
+    return data;
+  }
+
+  function showError(err) {
+    let el = document.getElementById('cerr');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cerr';
+      el.className = 'err';
+      app.prepend(el);
+    }
+    el.textContent = (err && (err.code || err.message)) || 'error';
+    el.hidden = false;
+  }
+
+  function renderLocked() {
+    app.innerHTML = `<div class="card locked">
+      <div class="big">🔒</div>
+      <h2>لوحة المالك مقفلة ذلحين</h2>
+      <p class="muted">ضع متغير CENTRAL_ADMIN_PASSWORD في Railway Variables ثم أعد النشر، وافتح اللوحة من جديد. قيمة المتغير تُدخل في Railway فقط، ولا تُرسل في المحادثة.</p>
+    </div>`;
+  }
+
+  function renderLogin() {
+    app.innerHTML = `<div class="card">
+      <h2>دخول لوحة المالك</h2>
+      <form id="login" class="row">
+        <label class="field">كلمة مرور لوحة المالك<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit" style="flex:0 0 auto">دخول</button>
+      </form>
+    </div>`;
+    document.getElementById('login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('POST', '/api/central/login', { password: e.target.password.value });
+        boot();
+      } catch (err) { showError(err); }
+    });
+  }
+
+  function entityRow(v) {
+    const name = esc(v.name);
+    return `<div class="entity" data-id="${esc(v.id)}">
+      <div><b>${name}</b> <span class="muted">${esc(TYPE_LABELS[v.type] || v.type)}</span>
+        ${v.demo ? '<span class="badge">تجريبي</span>' : ''}
+        <span class="${v.status === 'suspended' ? 'status-off' : 'status-on'}">${v.status === 'suspended' ? 'موقوفة' : 'مفعّلة'}</span></div>
+      <p class="muted" style="margin:4px 0 10px"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.url)}</a> · ${v.servicesCount} خدمة${v.address ? ` · ${esc(v.address)}` : ''}</p>
+      <form class="edit row">
+        <label class="field">اسم الجهة<input name="name" value="${name}"></label>
+        <label class="field">العنوان<input name="address" value="${esc(v.address || '')}"></label>
+        <label class="field">واتساب<input name="whatsapp" value="${esc(v.whatsapp || '')}" dir="ltr"></label>
+        <button class="btn ghost sm" type="submit" style="flex:0 0 auto">حفظ</button>
+      </form>
+      <form class="pw row" style="margin-top:10px">
+        <label class="field">كلمة مرور لوحة الجهة الجديدة<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn ghost sm" type="submit" style="flex:0 0 auto">حفظ كلمة المرور</button>
+      </form>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" data-act="toggle">${v.status === 'suspended' ? 'تفعيل' : 'إيقاف'}</button>
+        <button type="button" class="btn danger sm" data-act="delete">حذف الجهة</button>
+      </div>
+    </div>`;
+  }
+
+  async function renderPanel() {
+    const { entities } = await api('GET', '/api/central/entities');
+    app.innerHTML = `
+    <div class="card">
+      <h2>إضافة جهة جديدة</h2>
+      <form id="create" class="grid">
+        <label class="field">اسم الجهة<input name="name" required></label>
+        <label class="field">نوع الجهة<select name="type">
+          <option value="barber">حلاق</option><option value="salon">صالون تجميل</option>
+          <option value="clinic">عيادة</option><option value="coach">مدرب / كوتش</option><option value="other">خدمات أخرى</option>
+        </select></label>
+        <label class="field">رابط الجهة (اختياري، إنجليزي صغير)<input name="slug" dir="ltr" placeholder="my-shop"></label>
+        <label class="field">العنوان<input name="address"></label>
+        <label class="field">واتساب<input name="whatsapp" dir="ltr"></label>
+        <label class="field">كلمة مرور لوحة الجهة<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label class="row" style="align-items:center"><input name="sample" type="checkbox" checked style="width:auto"> أضف خدمات تجريبية جاهزة</label>
+        <div><button class="btn" type="submit">إضافة جهة</button></div>
+      </form>
+      <p class="muted">رابط صفحة كل جهة بيكون /e/&lt;slug&gt; ولوحتها /e/&lt;slug&gt;/admin</p>
+    </div>
+    <div class="card">
+      <h2>الجهات</h2>
+      ${entities.length ? entities.map(entityRow).join('') : '<p class="muted">ما في جهات بعد</p>'}
+      <div class="row" style="margin-top:14px"><button type="button" class="btn ghost sm" id="logout" style="flex:0 0 auto">تسجيل الخروج</button></div>
+    </div>`;
+
+    document.getElementById('logout').addEventListener('click', async () => {
+      try { await api('POST', '/api/central/logout', {}); } catch { /* ignore */ }
+      boot();
+    });
+
+    document.getElementById('create').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        await api('POST', '/api/central/entities', {
+          name: f.name.value, type: f.type.value, slug: f.slug.value.trim() || undefined,
+          address: f.address.value, whatsapp: f.whatsapp.value, password: f.password.value,
+          sample: f.sample.checked,
+        });
+        renderPanel();
+      } catch (err) { showError(err); }
+    });
+
+    app.querySelectorAll('.entity').forEach((row) => {
+      const id = row.dataset.id;
+      const view = entities.find((v) => v.id === id);
+      row.querySelector('.edit').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('PUT', `/api/central/entities/${encodeURIComponent(id)}`, { name: e.target.name.value, address: e.target.address.value, whatsapp: e.target.whatsapp.value });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+      row.querySelector('.pw').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('POST', `/api/central/entities/${encodeURIComponent(id)}/password`, { password: e.target.password.value });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+      row.querySelector('[data-act="toggle"]').addEventListener('click', async () => {
+        try {
+          await api('PUT', `/api/central/entities/${encodeURIComponent(id)}`, { status: view.status === 'suspended' ? 'active' : 'suspended' });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+      row.querySelector('[data-act="delete"]').addEventListener('click', async () => {
+        const typed = prompt(`لحذف هذه الجهة اكتب رابطها كاملًا كما هو: ${view.slug}`);
+        if (typed === null) return;
+        try {
+          await api('DELETE', `/api/central/entities/${encodeURIComponent(id)}`, { confirm: typed.trim() });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+    });
+  }
+
+  async function boot() {
+    try {
+      const state = await api('GET', '/api/central/state');
+      if (!state.configured) return renderLocked();
+      if (!state.authed) return renderLogin();
+      return renderPanel();
+    } catch (err) {
+      app.innerHTML = '<div class="card"><p class="muted">تعذّر فتح لوحة المالك. حدّث الصفحة وحاول من جديد.</p></div>';
+      return showError(err);
+    }
+  }
+
+  boot();
+})();

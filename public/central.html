@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>حجز — لوحة المالك</title>
+<link rel="icon" href="/img/icon.svg">
+<meta name="theme-color" content="#C2451E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
+.wrap{max-width:820px;margin:0 auto;padding:24px 16px 56px}
+header{display:flex;align-items:center;gap:12px}header img{width:52px;height:52px}
+h1{margin:0;font-size:24px;color:#C2451E}.sub{color:#8a7768;margin:2px 0 0}
+.card{background:#fff;border:1.5px solid #eee0d3;border-radius:18px;padding:18px;margin-top:16px}
+.card h2{margin:0 0 12px;font-size:18px}
+label.field{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:14px}
+input,select{font:inherit;padding:10px 12px;border:1.5px solid #e5d9cf;border-radius:12px;background:#fff;width:100%}
+.grid{display:grid;gap:12px}@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.btn{font:inherit;font-weight:800;border:0;border-radius:999px;padding:11px 22px;background:#C2451E;color:#fff;cursor:pointer}
+.btn.ghost{background:#fff;color:#C2451E;border:1.5px solid #C2451E}
+.btn.danger{background:#fff;color:#b3261e;border:1.5px solid #d8a49e}
+.btn.sm{padding:7px 14px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 140px}
+.entity{border-top:1.5px solid #f0e4d8;padding:16px 0}.entity:first-of-type{border-top:0}
+.entity b{font-size:17px}.badge{background:#ffe9e0;color:#C2451E;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+.status-off{color:#b3261e;font-weight:700}.status-on{color:#1d8a4e;font-weight:700}
+.muted{color:#8a7768}.err{background:#fdecea;color:#b3261e;border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:700}
+.locked{text-align:center;padding:28px 12px}.locked .big{font-size:44px}
+a{color:#C2451E}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/img/icon.svg" alt="">
+    <div><h1>حجز — لوحة المالك</h1><p class="sub">إضافة الجهات وتفعيلها وإيقافها وتعيين كلمات مرور لوحاتها</p></div>
+  </header>
+  <div id="app"><p class="muted">جارٍ التحميل...</p></div>
+</div>
+<script src="/js/central.js"></script>
+</body>
+</html>

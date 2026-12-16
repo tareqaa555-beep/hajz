@@ -1,0 +1,284 @@
+'use strict';
+
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createUnifiedApp } = require('../src/unified');
+const { createApp } = require('../src/app');
+const auth = require('../src/auth');
+const { defaultHours } = require('../src/store');
+
+const H = { 'Content-Type': 'application/json', 'X-Hajz': '1' };
+let server;
+let base;
+let dir;
+let appU;
+let salonCookie = '';
+let centralCookie = '';
+let salonToken = '';
+// Monday 2 Nov 2026, 08:00 local
+let clock = { date: '2026-11-02', minutes: 8 * 60 };
+
+async function call(method, url, body, { cookie = '', headers = {}, baseUrl = base } = {}) {
+  const res = await fetch(baseUrl + url, {
+    method,
+    headers: { ...(body === undefined ? {} : H), ...headers, ...(cookie ? { Cookie: cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: 'manual',
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* html */ }
+  return { status: res.status, json, text, headers: res.headers, location: res.headers.get('location') };
+}
+const cookiePair = (setCookie) => (setCookie ? setCookie.split(';')[0] : '');
+const entityStore = (slug) => {
+  const e = appU.locals.unified.bySlug(slug);
+  assert.ok(e, `entity ${slug} exists`);
+  return appU.locals.unified.appFor(e).locals.store;
+};
+async function listen(app) {
+  const srv = app.listen(0, '127.0.0.1');
+  await new Promise((r) => srv.once('listening', r));
+  return { srv, url: `http://127.0.0.1:${srv.address().port}` };
+}
+const closeServer = (srv) => new Promise((r) => srv.close(r));
+
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hajz-unified-'));
+  // Legacy single-business data (pre-unified layout at the data root),
+  // exactly like the live salon: old Egyptian demo texts still saved.
+  const legacyDb = {
+    version: 1,
+    setupDone: true,
+    secret: 'legacy-salon-secret',
+    auth: auth.hashPassword('salon-secret'),
+    publicUrl: 'https://hajz-production.up.railway.app/',
+    settings: {
+      name: 'صالون عبود',
+      tagline: 'قصّات مظبوطة، فوطة سخنة، وجو حلو',
+      address: 'صنعاء',
+      whatsapp: '+967700000001',
+      currency: 'YER',
+      lang: 'ar',
+      color: '#C2451E',
+      theme: 'fresh',
+      font: 'cairo',
+      timezone: 'Asia/Aden',
+      hours: defaultHours(),
+      acceptingBookings: true,
+      autoConfirm: true,
+      slotStep: 30,
+      minNotice: 60,
+      maxDays: 30,
+      cancelHours: 3,
+      depositPercent: 0,
+    },
+    services: [
+      { id: 'svc-cut', sort: 1, name: 'قص شعر', description: 'غسيل وقص وتسريحة', emoji: '💈', duration: 30, buffer: 5, price: 150, active: true, staffIds: [] },
+      { id: 'svc-beard', sort: 2, name: 'تهذيب ذقن', description: 'تحديد وتظبيط', emoji: '🧔', duration: 20, buffer: 5, price: 80, active: true, staffIds: [] },
+    ],
+    staff: [
+      { id: 'staff-omar', sort: 1, name: 'عمر', title: 'حلاق أول', photo: '', active: true, hours: null },
+      { id: 'staff-karim', sort: 2, name: 'كريم', title: 'حلاق', photo: '', active: true, hours: null },
+    ],
+    blocks: [],
+    nextBookingNo: 1001,
+  };
+  fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify(legacyDb, null, 2));
+  fs.writeFileSync(path.join(dir, 'bookings.json'), '[]');
+  fs.mkdirSync(path.join(dir, 'uploads'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'uploads', 'legacy.txt'), 'legacy-upload-content');
+
+  appU = createUnifiedApp({ dataDir: dir, createApp, clock: () => clock, centralPassword: 'central-secret', seedDemo: true, quiet: true });
+  const started = await listen(appU);
+  server = started.srv;
+  base = started.url;
+});
+
+after(async () => {
+  if (server) await closeServer(server);
+  if (dir) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('legacy salon migrates once and the directory groups entities into sections', async () => {
+  const home = await call('GET', '/');
+  assert.equal(home.status, 200);
+  const order = ['الصالونات', 'العيادات', 'مراكز التدريب', 'خدمات أخرى'].map((h) => home.text.indexOf(`<h2>${h}</h2>`));
+  assert.ok(order.every((i) => i >= 0), 'all four section headings visible');
+  assert.ok(order[0] < order[1] && order[1] < order[2] && order[2] < order[3], 'sections in fixed order');
+  const at = (s) => home.text.indexOf(s);
+  assert.ok(at('صالون عبود') > order[0] && at('صالون عبود') < order[1], 'real salon under salons');
+  assert.ok(at('صالون تجريبي للعناية') > order[0] && at('صالون تجريبي للعناية') < order[1], 'demo salon under salons');
+  assert.ok(at('عيادة أسنان تجريبية') > order[1] && at('عيادة أسنان تجريبية') < order[2], 'demo clinic under clinics');
+  assert.ok(at('مركز تدريب تجريبي') > order[2] && at('مركز التدريب تجريبي') < order[3], 'demo training center under training');
+  assert.ok(at('استوديو تصوير تجريبي') > order[3], 'demo other entity under other services');
+  assert.match(home.text, /مغلق ذلحين/);
+
+  const store = entityStore('salon-abood');
+  assert.equal(store.settings.name, 'صالون عبود');
+  assert.deepEqual(store.sorted('services').map((s) => s.price), [150, 80]);
+  assert.deepEqual(store.sorted('staff').map((s) => s.name), ['عمر', 'كريم']);
+  assert.ok(auth.verifyPassword('salon-secret', store.db.auth), 'existing salon dashboard password preserved');
+  assert.equal(new URL(store.db.publicUrl).pathname, '/e/salon-abood/');
+  const slugs = appU.locals.unified.db.entities.map((e) => e.slug).sort();
+  assert.deepEqual(slugs, ['clinic-tajribi', 'other-tajribi', 'salon-abood', 'salon-tajribi', 'training-tajribi']);
+});
+
+test('entity page keeps the current booking design and panel; legacy upload still serves', async () => {
+  const page = await call('GET', '/e/salon-abood');
+  assert.equal(page.status, 200);
+  assert.ok(page.text.includes('قصات مضبوطة، فوطة حارة، وأجواء حلوة'), 'Yemeni migration applied on load');
+  assert.ok(!page.text.includes('سخنة'), 'old Egyptian wording gone');
+  assert.ok(page.text.includes('غسيل وقص وتصفيف'));
+  assert.ok(page.text.includes('قص شعر') && page.text.includes('150 YER'));
+  assert.ok(page.text.includes('/e/salon-abood/css/book.css'));
+  assert.ok(page.text.includes('/e/salon-abood/js/book.js'));
+  assert.ok(page.text.includes('"basePath":"/e/salon-abood"'));
+
+  const manifest = await call('GET', '/e/salon-abood/manifest.webmanifest');
+  assert.equal(manifest.json.start_url, '/e/salon-abood/');
+  const rootManifest = await call('GET', '/manifest.webmanifest');
+  assert.equal(rootManifest.json.name, 'حجز Hajz');
+
+  const admin = await call('GET', '/e/salon-abood/admin');
+  assert.equal(admin.status, 200);
+  assert.ok(admin.text.includes('/js/admin.js'), 'the same Hajz Admin panel serves the entity');
+
+  const upload = await call('GET', '/uploads/legacy.txt');
+  assert.equal(upload.status, 200);
+  assert.equal(upload.text.trim(), 'legacy-upload-content');
+});
+
+test('entities are isolated: bookings, slots, admin lists and passwords', async () => {
+  const salonBook = await call('POST', '/e/salon-abood/api/bookings', {
+    serviceId: 'svc-cut', staffId: 'staff-omar', date: '2026-11-02', start: 600,
+    customer: { name: 'زبون الصالون', phone: '+967711111111' },
+  });
+  assert.equal(salonBook.status, 200, JSON.stringify(salonBook.json));
+  salonToken = salonBook.json.token;
+  assert.ok(salonBook.json.icsUrl.includes('/e/salon-abood/b/'), 'icsUrl is entity-prefixed');
+  assert.ok(salonBook.json.manageUrl.includes('/e/salon-abood/b/'), 'manageUrl is entity-prefixed');
+
+  const clinicStore = entityStore('clinic-tajribi');
+  const clinicService = clinicStore.sorted('services')[0];
+  const clinicBook = await call('POST', '/e/clinic-tajribi/api/bookings', {
+    serviceId: clinicService.id, date: '2026-11-02', start: 600,
+    customer: { name: 'زبون العيادة', phone: '+967722222222' },
+  });
+  assert.equal(clinicBook.status, 200, 'same time at another entity must not clash');
+
+  const dup = await call('POST', '/e/salon-abood/api/bookings', {
+    serviceId: 'svc-cut', staffId: 'staff-omar', date: '2026-11-02', start: 600,
+    customer: { name: 'مكرر', phone: '+967733333333' },
+  });
+  assert.equal(dup.status, 409);
+  assert.equal(dup.json.error, 'slot_taken');
+
+  const clinicSlots = await call('GET', `/e/clinic-tajribi/api/slots?service=${clinicService.id}&date=2026-11-02`);
+  assert.equal(clinicSlots.status, 200);
+  assert.ok(clinicSlots.json.slots.some((s) => s.start === 600), 'clinic slot 600 still free after salon booking');
+
+  const login = await call('POST', '/e/salon-abood/api/login', { password: 'salon-secret' });
+  assert.equal(login.status, 200);
+  salonCookie = cookiePair(login.headers.get('set-cookie'));
+  assert.ok(salonCookie.startsWith('dk_session='));
+  const mine = await call('GET', '/e/salon-abood/api/admin/bookings?from=2026-11-02&to=2026-11-02', undefined, { cookie: salonCookie });
+  assert.equal(mine.status, 200);
+  assert.ok(mine.text.includes('زبون الصالون'));
+  assert.ok(!mine.text.includes('زبون العيادة'), 'salon admin must not see clinic bookings');
+
+  const wrongClinic = await call('POST', '/e/clinic-tajribi/api/login', { password: 'salon-secret' });
+  assert.equal(wrongClinic.status, 401, 'salon password must not open the clinic panel');
+
+  const legacy = await call('GET', `/b/${salonToken}`);
+  assert.equal(legacy.status, 302);
+  assert.ok((legacy.location || '').includes(`/e/salon-abood/b/${salonToken}`), 'legacy manage link redirects to the entity page');
+});
+
+test('central owner panel: login, suspend hides entity, create and delete', async () => {
+  const state0 = await call('GET', '/api/central/state');
+  assert.deepEqual(state0.json, { configured: true, authed: false });
+  const wrong = await call('POST', '/api/central/login', { password: 'not-the-secret' });
+  assert.equal(wrong.status, 401);
+  const ok = await call('POST', '/api/central/login', { password: 'central-secret' });
+  assert.equal(ok.status, 200);
+  const rawCookie = ok.headers.get('set-cookie') || '';
+  assert.ok(rawCookie.startsWith('hajz_central_session='), 'central cookie set');
+  assert.ok(rawCookie.includes('Path=/api/central'));
+  centralCookie = cookiePair(rawCookie);
+
+  const list = await call('GET', '/api/central/entities', undefined, { cookie: centralCookie });
+  assert.equal(list.status, 200);
+  const salon = list.json.entities.find((e) => e.slug === 'salon-abood');
+  assert.ok(salon && salon.demo === false, 'migrated salon is the real entity');
+  assert.ok(list.json.entities.find((e) => e.slug === 'clinic-tajribi').demo === true);
+  const other = list.json.entities.find((e) => e.slug === 'other-tajribi');
+  assert.ok(other, 'demo other entity listed centrally');
+
+  const suspended = await call('PUT', `/api/central/entities/${other.id}`, { status: 'suspended' }, { cookie: centralCookie });
+  assert.equal(suspended.status, 200, JSON.stringify(suspended.json));
+
+  const home = await call('GET', '/');
+  assert.ok(!home.text.includes('استوديو تصوير تجريبي'), 'suspended entity hidden from the directory');
+  assert.equal((home.text.match(/خدمات أخرى/g) || []).length, 1, 'empty section hidden; only the filter chip remains');
+  const gone = await call('GET', '/e/other-tajribi');
+  assert.equal(gone.status, 503);
+  assert.ok(gone.text.includes('غير متاحة ذلحين'));
+
+  const created = await call('POST', '/api/central/entities', {
+    name: 'مركز لياقة تجريبي', type: 'coach', slug: 'new-tajribi', password: 'new-secret-123', sample: true,
+  }, { cookie: centralCookie });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  assert.equal(created.json.slug, 'new-tajribi');
+  const newPage = await call('GET', '/e/new-tajribi');
+  assert.ok(newPage.text.includes('مركز لياقة تجريبي'));
+  const newLogin = await call('POST', '/e/new-tajribi/api/login', { password: 'new-secret-123' });
+  assert.equal(newLogin.status, 200, 'owner-set password opens the new entity panel');
+
+  const badDelete = await call('DELETE', `/api/central/entities/${created.json.id}`, { confirm: 'wrong' }, { cookie: centralCookie });
+  assert.equal(badDelete.status, 400);
+  const deleted = await call('DELETE', `/api/central/entities/${created.json.id}`, { confirm: 'new-tajribi' }, { cookie: centralCookie });
+  assert.equal(deleted.status, 200, JSON.stringify(deleted.json));
+  const afterDelete = await call('GET', '/e/new-tajribi');
+  assert.equal(afterDelete.status, 404);
+  assert.ok(fs.readdirSync(path.join(dir, 'trash')).length > 0, 'deleted tenant dir moved to trash, not hard-deleted');
+});
+
+test('central panel stays locked when no central password is configured', async () => {
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hajz-unified-locked-'));
+  const lockedApp = createUnifiedApp({ dataDir: dir2, createApp, clock: () => clock, centralPassword: '', seedDemo: false, quiet: true });
+  const started = await listen(lockedApp);
+  try {
+    const state = await call('GET', '/api/central/state', undefined, { baseUrl: started.url });
+    assert.deepEqual(state.json, { configured: false, authed: false });
+    const login = await call('POST', '/api/central/login', { password: 'anything123' }, { baseUrl: started.url });
+    assert.equal(login.status, 503);
+    assert.equal(login.json.error, 'central_not_configured');
+    const create = await call('POST', '/api/central/entities', { name: 'X', type: 'other', password: 'password123' }, { baseUrl: started.url });
+    assert.equal(create.status, 503);
+  } finally {
+    await closeServer(started.srv);
+    fs.rmSync(dir2, { recursive: true, force: true });
+  }
+});
+
+test('reboot is idempotent: no duplicate migration, salon data preserved', async () => {
+  const beforeSlugs = appU.locals.unified.db.entities.map((e) => e.slug).sort();
+  appU.locals.flushAll();
+  await closeServer(server);
+  server = null;
+  appU = createUnifiedApp({ dataDir: dir, createApp, clock: () => clock, centralPassword: 'central-secret', seedDemo: true, quiet: true });
+  const started = await listen(appU);
+  server = started.srv;
+  base = started.url;
+  const afterSlugs = appU.locals.unified.db.entities.map((e) => e.slug).sort();
+  assert.deepEqual(afterSlugs, beforeSlugs);
+  assert.equal(afterSlugs.filter((s) => s === 'salon-abood').length, 1, 'salon migrated exactly once');
+  const store = entityStore('salon-abood');
+  assert.deepEqual(store.sorted('services').map((s) => s.price), [150, 80]);
+  const page = await call('GET', '/e/salon-abood');
+  assert.ok(page.text.includes('قص شعر'));
+});

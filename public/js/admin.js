@@ -11,7 +11,7 @@
   const T = (k) => S[k] || k;
 
   async function setLang(next) {
-    const data = await (await fetch(`/api/i18n/${encodeURIComponent(next || 'en')}`)).json();
+    const data = await (await fetch(`${API_PREFIX}/api/i18n/${encodeURIComponent(next || 'en')}`)).json();
     S = data.strings;
     LANGUAGES = data.languages;
     lang = LANGUAGES.some((l) => l.code === next) ? next : 'en';
@@ -25,6 +25,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const app = $('#app');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const API_PREFIX = (location.pathname.match(/^\/e\/[^/]+/) || [''])[0];
   const ICONS = '/img/icons.svg';
   const ic = (name, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="${ICONS}#i-${name}"/></svg>`;
   const hue = (text) => {
@@ -45,7 +46,7 @@
   }
 
   async function api(method, url, body) {
-    const res = await fetch(url, {
+    const res = await fetch(url.startsWith('/') ? API_PREFIX + url : url, {
       method,
       headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -254,7 +255,7 @@
         <img src="${esc(s.logo || '/img/icon.svg')}" alt="" width="36" height="36">
         <div class="shop">${esc(s.name)}<small class="muted"><span class="status-dot ${s.acceptingBookings ? '' : 'off'}"></span>${esc(fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></div>
         ${langSwitch()}
-        <a class="btn sm" href="/" target="_blank" rel="noopener">${ic('external')}<span class="hide-sm">${esc(T('viewPage'))}</span></a>
+        <a class="btn sm" href="${API_PREFIX}/" target="_blank" rel="noopener">${ic('external')}<span class="hide-sm">${esc(T('viewPage'))}</span></a>
         <button class="icon-btn" data-act="logout" title="${esc(T('logout'))}" aria-label="${esc(T('logout'))}" type="button">${ic('logout')}</button>
       </header>
       <div class="layout">
@@ -548,7 +549,7 @@
           <div class="card">
             <h3>${ic('link')}${esc(T('yourLink'))}</h3>
             <div class="share-row"><input class="input" readonly value="${esc(link)}"><button class="btn sm" data-act="copy" data-text="${esc(link)}" type="button">${ic('copy')}</button></div>
-            <div class="qr-mini"><img src="/api/admin/qr.svg?text=${encodeURIComponent(link)}" alt="QR" width="150" height="150"></div>
+            <div class="qr-mini"><img src="${API_PREFIX}/api/admin/qr.svg?text=${encodeURIComponent(link)}" alt="QR" width="150" height="150"></div>
           </div>
         </div>
       </div>`;
@@ -967,7 +968,7 @@
           <div class="save-bar"><button class="btn block" type="button" id="dsave">${ic('check')}${esc(T('save'))}</button></div>
         </div>
         <div class="design-preview">
-          <div class="phone"><div class="notch"></div><iframe id="pv" src="/?preview=1&lang=${encodeURIComponent(s.lang)}" title="${esc(T('livePreview'))}"></iframe></div>
+          <div class="phone"><div class="notch"></div><iframe id="pv" src="${API_PREFIX}/?preview=1&lang=${encodeURIComponent(s.lang)}" title="${esc(T('livePreview'))}"></iframe></div>
           <p class="muted small preview-hint">${ic('eye')}<span>${esc(T('previewHint'))}</span></p>
         </div>
       </div>`;
@@ -1027,7 +1028,7 @@
   VIEWS.share = async (view) => {
     const s = state.data.settings;
     const link = state.data.baseUrl;
-    const qr = `/api/admin/qr.svg?text=${encodeURIComponent(link)}`;
+    const qr = `${API_PREFIX}/api/admin/qr.svg?text=${encodeURIComponent(link)}`;
     const text = `${T('shareText').replace('{name}', s.name)}\n${link}`;
     view.innerHTML = `
       <h2 class="title">${esc(T('shareTitle'))}</h2>
@@ -1036,7 +1037,7 @@
         <div class="share-row" style="margin-bottom:10px"><input class="input" readonly value="${esc(link)}"><button class="btn sm" data-act="copy" data-text="${esc(link)}">${ic('copy')}${esc(T('copy'))}</button></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <a class="btn line sm" href="${qr}" download="qr-${esc(s.name)}.svg">${ic('download')}${esc(T('downloadQr'))}</a>
-          <a class="btn line sm" href="/admin/poster" target="_blank">${ic('print')}${esc(T('printPoster'))}</a>
+          <a class="btn line sm" href="${API_PREFIX}/admin/poster" target="_blank">${ic('print')}${esc(T('printPoster'))}</a>
           <a class="btn wa sm" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${ic('whatsapp')}${esc(T('shareWhatsApp'))}</a>
         </div></div></div></div>
       <div class="card"><h3>${ic('bulb')}${esc(T('tipsTitle'))}</h3><ul class="checklist">${['tip1', 'tip2', 'tip3', 'tip4'].map((k) => `<li><span class="tick">${ic('sparkles')}</span>${esc(T(k))}</li>`).join('')}</ul></div>`;
@@ -1204,7 +1205,7 @@
 
   async function swRegistration() {
     if (!('serviceWorker' in navigator)) return null;
-    return navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' });
+    return navigator.serviceWorker.register(`${API_PREFIX}/admin-sw.js`, { scope: `${API_PREFIX}/admin` });
   }
 
   async function renderPush(box) {
@@ -1255,7 +1256,7 @@
     box.innerHTML = `
       <h3>${ic('download')}${esc(T('cxBackups'))}</h3>
       <p class="muted small" style="margin-top:-6px">${esc(T('cxBackupsHint').replace('{n}', b.keep))}</p>
-      ${b.backups.length ? `<ul class="backup-list">${b.backups.map((x) => `<li><span>${esc(fmtDate(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}</span><small class="muted">${kb(x.size)}</small><a class="btn sm ghost" href="/api/admin/backups/${x.date}" download>${ic('download')}</a></li>`).join('')}</ul>` : `<p class="muted">${esc(T('cxNoBackups'))}</p>`}
+      ${b.backups.length ? `<ul class="backup-list">${b.backups.map((x) => `<li><span>${esc(fmtDate(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}</span><small class="muted">${kb(x.size)}</small><a class="btn sm ghost" href="${API_PREFIX}/api/admin/backups/${x.date}" download>${ic('download')}</a></li>`).join('')}</ul>` : `<p class="muted">${esc(T('cxNoBackups'))}</p>`}
       <button class="btn line sm" type="button" data-bk-now>${ic('download')}${esc(T('cxBackupNow'))}</button>`;
     box.onclick = async (e) => {
       if (!e.target.closest('[data-bk-now]')) return;
@@ -1396,7 +1397,7 @@
           <div><button class="btn line" type="submit">${esc(T('changePassword'))}</button></div>
         </form></div>
       <div class="card"><h3>${ic('download')}${esc(T('backup'))}</h3><p class="muted small">${esc(T('backupHint'))}</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn line" href="/api/admin/export" download>${ic('download')}${esc(T('exportData'))}</a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn line" href="${API_PREFIX}/api/admin/export" download>${ic('download')}${esc(T('exportData'))}</a>
         <label class="btn line" style="cursor:pointer">${ic('upload')}${esc(T('importData'))}<input type="file" accept="application/json,.json" id="imp" hidden></label></div></div>`;
     const f = $('#sf', view);
     wireWeek($('#hours', view));

@@ -23,6 +23,7 @@ const HOLD_DAYS = 7;
 const minor = (amount, currency) => Math.round(Number(amount) * (ZERO_DECIMAL.has(currency) ? 1 : 100));
 const major = (units, currency) => (ZERO_DECIMAL.has(currency) ? units : units / 100);
 const str = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const basePathOf = (u) => { try { return new URL(u).pathname.replace(/\/$/, ''); } catch { return ''; } };
 
 function cfgOf(store) {
   if (!store.db.payments || typeof store.db.payments !== 'object') store.db.payments = {};
@@ -133,7 +134,7 @@ async function createCheckout(store, baseUrl, item, fetchImpl = globalThis.fetch
       'line_items[0][price_data][unit_amount]': String(amount),
       'line_items[0][price_data][product_data][name]': String(item.title || 'Payment').slice(0, 200),
       success_url: `${back('stripe')}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl.replace(/\/$/, '')}${item.returnTo}`,
+      cancel_url: `${baseUrl.replace(/\/$/, '')}${item.returnTo.startsWith(basePathOf(baseUrl) + '/') ? item.returnTo.slice(basePathOf(baseUrl).length) : item.returnTo}`,
       client_reference_id: reference,
       'metadata[reference]': reference,
     };

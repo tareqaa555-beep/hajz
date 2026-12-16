@@ -144,8 +144,14 @@ function intlPhone(phone, shopWhatsapp) {
   return digits;
 }
 
-function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = null, branding = null }) {
+function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = null, branding = null, basePath = '' }) {
   const store = new Store(dataDir);
+  if (basePath && store.db.publicUrl) {
+    try {
+      const u = new URL(store.db.publicUrl);
+      if (u.pathname !== `${basePath}/`) { u.pathname = `${basePath}/`; store.db.publicUrl = u.toString(); store.save(); }
+    } catch { /* keep the stored value */ }
+  }
   const app = express();
   const now = () => (clock ? clock() : A.nowIn(store.settings.timezone));
   const nowMs = () => (clock && clock().ms) || Date.now();
@@ -181,7 +187,14 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     next();
   });
 
-  const baseUrl = (req) => `${req.protocol}://${req.get('host')}/`;
+  const urlPrefix = (req) => {
+    // The closure basePath wins: inside the /api router Express extends
+    // req.baseUrl to '<basePath>/api', which must never leak into links.
+    if (basePath) return basePath;
+    const fromReq = req && req.baseUrl ? String(req.baseUrl).replace(/\/+$/, '').replace(/\/api$/, '') : '';
+    return fromReq;
+  };
+  const baseUrl = (req) => `${req.protocol}://${req.get('host')}${urlPrefix(req)}/`;
   const manageUrl = (req, b) => `${baseUrl(req)}b/${b.token}`;
 
   // ---------- integrations ----------
@@ -241,7 +254,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     if (b.status === 'pending') patch.status = 'confirmed';
     store.updateBooking(b.id, patch);
     sendConfirmation(store.getBooking(b.id), publicBase());
-    notify.alertOwner(store, `💳 *${tx().msgDepositPaidOnline} #${b.no}*\n${b.serviceName} · ${whenOf(b)}\n${B.formatMoney(info.amount, store.settings.currency)} · ${b.customer.name}`, { url: `${publicBase()}admin#home`, path: '/admin#home' });
+    notify.alertOwner(store, `💳 *${tx().msgDepositPaidOnline} #${b.no}*\n${b.serviceName} · ${whenOf(b)}\n${B.formatMoney(info.amount, store.settings.currency)} · ${b.customer.name}`, { url: `${publicBase()}admin#home`, path: `${basePath}/admin#home` });
   }
 
   /** Day before (after 10:00): remind confirmed customers who weren't reminded yet. */
@@ -283,7 +296,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
 
   // ---------- public pages ----------
   app.get('/', (req, res) => {
-    if (!store.db.setupDone) return res.redirect('/admin');
+    if (!store.db.setupDone) return res.redirect(`${urlPrefix(req)}/admin`);
     const preview = req.query.preview === '1';
     const today = localDate();
     if (!preview && !BOT_RE.test(req.get('user-agent') || '') && !(req.headers.cookie || '').includes(`mw_v=${today}`)) {
@@ -298,6 +311,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
         staff: store.sorted('staff'),
         lang: pickLang(req),
         baseUrl: baseUrl(req),
+        basePath: urlPrefix(req),
         now: now(),
         demo: !!demo,
         preview,
@@ -326,13 +340,14 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
         justPaid: req.query.paid === '1',
         lang: pickLang(req),
         baseUrl: baseUrl(req),
+        basePath: urlPrefix(req),
         now: now(),
         canCancel: !!b && B.canCustomerCancel(b, store.settings, now()),
       })
     );
   });
 
-  app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').send(JSON.stringify(renderManifest(store.settings))));
+  app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').send(JSON.stringify(renderManifest(store.settings, urlPrefix(req)))));
   app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 
   // ---------- public API ----------
@@ -380,7 +395,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     const b = store.addBooking(result.booking);
     const text = B.bookingMessage(b, store.settings);
     rememberBase(req);
-    notify.alertOwner(store, text, { url: `${baseUrl(req)}admin#home`, path: '/admin#home' });
+    notify.alertOwner(store, text, { url: `${baseUrl(req)}admin#home`, path: `${urlPrefix(req)}/admin#home` });
     if (b.status === 'confirmed') sendConfirmation(b, baseUrl(req));
     else askForDeposit(b, baseUrl(req));
     res.json({
@@ -392,7 +407,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
       paymentInfo: b.deposit ? store.settings.paymentInfo : '',
       paymentLink: b.deposit ? store.settings.paymentLink : '',
       manageUrl: manageUrl(req, b),
-      icsUrl: `/b/${b.token}.ics`,
+      icsUrl: `${urlPrefix(req)}/b/${b.token}.ics`,
       whatsappUrl: B.whatsappUrl(store.settings.whatsapp, text),
       staffName: b.staffName,
     });
@@ -405,7 +420,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     if (!b) return res.status(404).json({ error: 'not_found' });
     if (!b.deposit || b.depositPaid || !A.ACTIVE.includes(b.status)) return res.status(400).json({ error: 'not_payable' });
     try {
-      const r = await payments.createCheckout(store, baseUrl(req), { kind: 'deposit', id: b.id, amount: b.deposit, title: `${b.serviceName} · #${b.no}`, customer: b.customer, returnTo: `/b/${b.token}` });
+      const r = await payments.createCheckout(store, baseUrl(req), { kind: 'deposit', id: b.id, amount: b.deposit, title: `${b.serviceName} · #${b.no}`, customer: b.customer, returnTo: `${urlPrefix(req)}/b/${b.token}` });
       res.json({ url: r.url });
     } catch (err) {
       res.status(400).json({ error: err.code || 'provider_error' });
@@ -417,7 +432,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     if (!b) return res.status(404).json({ error: 'not_found' });
     if (!B.canCustomerCancel(b, store.settings, now())) return res.status(400).json({ error: 'too_late' });
     store.updateBooking(b.id, { status: 'cancelled', cancelledBy: 'customer' });
-    notify.alertOwner(store, B.cancelMessage(b, store.settings), { url: `${baseUrl(req)}admin#home`, path: '/admin#home' });
+    notify.alertOwner(store, B.cancelMessage(b, store.settings), { url: `${baseUrl(req)}admin#home`, path: `${urlPrefix(req)}/admin#home` });
     res.json({ ok: true });
   });
 
@@ -671,10 +686,10 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
   app.use('/api', api);
 
   app.get('/admin/poster', async (req, res) => {
-    if (!auth.isAuthenticated(req, store.db)) return res.redirect('/admin');
+    if (!auth.isAuthenticated(req, store.db)) return res.redirect(`${urlPrefix(req)}/admin`);
     const url = baseUrl(req);
     const svg = await QRCode.toString(url, { type: 'svg', margin: 1 });
-    res.type('html').send(renderPoster({ settings: store.settings, svg, lang: store.settings.lang, url }));
+    res.type('html').send(renderPoster({ settings: store.settings, svg, lang: store.settings.lang, url, basePath: urlPrefix(req) }));
   });
 
   app.use((req, res) => res.status(404).type('text').send('Not found'));

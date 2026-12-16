@@ -4,6 +4,7 @@
   const D = window.HAJZ;
   const t = D.t;
   const shop = D.shop;
+  const API_PREFIX = D.basePath || '';
   const services = new Map(D.services.map((s) => [s.id, s]));
   const staff = new Map(D.staff.map((m) => [m.id, m]));
   const CUSTOMER_KEY = 'hajz-customer';
@@ -35,7 +36,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
   };
   async function api(method, url, body) {
-    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' }, body: body ? JSON.stringify(body) : undefined });
+    const res = await fetch(url.startsWith('/') ? API_PREFIX + url : url, { method, headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' }, body: body ? JSON.stringify(body) : undefined });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || 'error'), { code: data.error });
     return data;

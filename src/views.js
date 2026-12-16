@@ -26,6 +26,7 @@ function inlineJson(data) {
 
 const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#C2451E');
 const safeUrl = (u) => (/^(https?:\/\/|\/uploads\/)/i.test(String(u || '').trim()) ? String(u).trim() : '');
+const withBase = (u, basePath = '') => { const s = safeUrl(u); if (!s || !basePath) return s; if (s.startsWith(`${basePath}/`)) return s; return s.startsWith('/uploads/') ? `${basePath}${s}` : s; };
 const initials = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
 const icon = (name, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="${ICONS}#i-${name}"/></svg>`;
 
@@ -51,7 +52,7 @@ function openStatus(s, t, lang, now) {
   };
 }
 
-function head({ s, lang, t, title, description, baseUrl, extra = '', robots = '' }) {
+function head({ s, lang, t, title, description, baseUrl, basePath = '', extra = '', robots = '' }) {
   const color = safeColor(s.color);
   const logo = safeUrl(s.logo);
   const og = safeUrl(s.cover) || logo;
@@ -69,19 +70,19 @@ function head({ s, lang, t, title, description, baseUrl, extra = '', robots = ''
 ${og ? `<meta property="og:image" content="${esc(baseUrl + og.replace(/^\//, ''))}">` : ''}
 ${robots ? `<meta name="robots" content="${robots}">` : ''}
 ${extra}
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="${logo ? esc(logo) : '/img/icon.svg'}">
+<link rel="manifest" href="${basePath}/manifest.webmanifest">
+<link rel="icon" href="${logo ? esc(withBase(s.logo, basePath)) : '/img/icon.svg'}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" id="font-css" href="${esc(fontHref(s.font, lang))}">
-<link rel="stylesheet" href="/css/book.css?v=${VERSION}">
+<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}">
 <style id="vars">:root{--brand:${color};--font:${fontStack(s.font)}}</style>
 </head>`;
 }
 
-function shopHeader({ s, t, lang, now, languages }) {
-  const cover = safeUrl(s.cover);
-  const logo = safeUrl(s.logo);
+function shopHeader({ s, t, lang, now, languages, basePath = '' }) {
+  const cover = withBase(s.cover, basePath);
+  const logo = withBase(s.logo, basePath);
   const status = openStatus(s, t, lang, now);
   const digits = String(s.whatsapp || '').replace(/\D/g, '');
   const mapUrl = safeUrl(s.mapUrl);
@@ -112,14 +113,14 @@ function shopHeader({ s, t, lang, now, languages }) {
 </header>`;
 }
 
-function footer({ s, t, lang, team }) {
+function footer({ s, t, lang, team, basePath = '' }) {
   const days = (s.hours || []).map((d, i) => {
     const name = new Intl.DateTimeFormat(lang, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + i)));
     return `<li><span>${esc(name)}</span><b>${d.open ? `${esc(B.timeLabel(A.toMin(d.from), lang))} – ${esc(B.timeLabel(A.toMin(d.to) % 1440, lang))}` : `<i>${esc(t.closedDay)}</i>`}</b></li>`;
   });
   return `<footer class="footer">
   ${team.length ? `<section class="info-card"><h3>${icon('users')}${esc(t.team)}</h3><div class="team">${team
-    .map((m) => `<div class="member"><div class="avatar" style="--h:${hueFor(m.name)}">${safeUrl(m.photo) ? `<img src="${esc(m.photo)}" alt="">` : esc(initials(m.name))}</div><b>${esc(m.name)}</b>${m.title ? `<small>${esc(m.title)}</small>` : ''}</div>`)
+    .map((m) => `<div class="member"><div class="avatar" style="--h:${hueFor(m.name)}">${withBase(m.photo, basePath) ? `<img src="${esc(withBase(m.photo, basePath))}" alt="">` : esc(initials(m.name))}</div><b>${esc(m.name)}</b>${m.title ? `<small>${esc(m.title)}</small>` : ''}</div>`)
     .join('')}</div></section>` : ''}
   <section class="info-card">
     <h3>${icon('clock')}${esc(t.hours)}</h3>
@@ -142,13 +143,14 @@ function powered(s, t) {
   return `<p class="powered">${esc(t.poweredBy)} <a href="https://github.com/tareqaa555-beep/hajz" target="_blank" rel="noopener">Hajz</a></p>`;
 }
 
-function renderBookingPage({ settings: s, services, staff, lang, baseUrl, now, demo = false, preview = false, languages = [], preselect = '' }) {
+function renderBookingPage({ settings: s, services, staff, lang, baseUrl, basePath = '', now, demo = false, preview = false, languages = [], preselect = '' }) {
   const t = strings(lang);
   const team = staff.filter((m) => m.active !== false);
   const visible = services.filter((x) => x.active !== false);
   const theme = cleanTheme(s.theme);
   const clientData = {
     lang,
+    basePath,
     t,
     icons: ICONS,
     preview,
@@ -171,7 +173,7 @@ function renderBookingPage({ settings: s, services, staff, lang, baseUrl, now, d
       hue: hueFor(x.name),
       staffIds: x.staffIds || [],
     })),
-    staff: team.map((m) => ({ id: m.id, name: m.name, title: m.title || '', photo: safeUrl(m.photo), hue: hueFor(m.name) })),
+    staff: team.map((m) => ({ id: m.id, name: m.name, title: m.title || '', photo: withBase(m.photo, basePath), hue: hueFor(m.name) })),
   };
   const serviceCards = visible
     .map(
@@ -199,12 +201,13 @@ function renderBookingPage({ settings: s, services, staff, lang, baseUrl, now, d
     title: `${s.name}${s.tagline ? ` — ${s.tagline}` : ''}`,
     description: s.tagline || s.about || s.name,
     baseUrl,
+    basePath,
     robots: preview ? 'noindex' : '',
     extra: `${preview ? '' : languages.map((l) => `<link rel="alternate" hreflang="${esc(l.code)}" href="${esc(baseUrl)}?lang=${esc(l.code)}">`).join('\n')}
 <script type="application/ld+json">${inlineJson(jsonLd)}</script>`,
   })}
 <body class="theme-${theme}">
-${shopHeader({ s, t, lang, now, languages })}
+${shopHeader({ s, t, lang, now, languages, basePath })}
 ${demo ? `<div class="notice demo" role="note">${icon('sparkles')}<span>${esc(t.demoBanner)}</span></div>` : ''}
 ${s.acceptingBookings ? '' : `<div class="notice closed" role="status">${icon('x-circle')}<span>${esc(t.closed)}</span></div>`}
 <main id="flow" class="flow">
@@ -223,31 +226,31 @@ ${s.acceptingBookings ? '' : `<div class="notice closed" role="status">${icon('x
   <section class="step" id="step-details" hidden></section>
   <section class="step" id="step-done" hidden></section>
 </main>
-${footer({ s, t, lang, team })}
+${footer({ s, t, lang, team, basePath })}
 <div class="bar" id="bar" hidden>
   <div class="bar-in"><div class="bar-sum" id="bar-sum"></div><button type="button" class="btn" id="bar-next">${esc(t.next)}${icon('arrow-right', 'i flip')}</button></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>window.HAJZ=${inlineJson(clientData)};</script>
-<script src="/js/book.js?v=${VERSION}" defer></script>
+<script src="${basePath}/js/book.js?v=${VERSION}" defer></script>
 </body>
 </html>`;
 }
 
 /** Customer's own page for one booking: details, add to calendar, cancel. */
-function renderManagePage({ settings: s, booking: b, lang, baseUrl, now, canCancel, languages = [], payOnline = false, payPending = false, justPaid = false }) {
+function renderManagePage({ settings: s, booking: b, lang, baseUrl, basePath = '', now, canCancel, languages = [], payOnline = false, payPending = false, justPaid = false }) {
   const t = strings(lang);
   const theme = cleanTheme(s.theme);
   if (!b) {
-    return `${head({ s, lang, t, title: s.name, description: s.name, baseUrl, robots: 'noindex' })}
-<body class="theme-${theme}">${shopHeader({ s, t, lang, now, languages: [] })}
-<main class="flow"><div class="ticket"><p class="empty">${icon('x-circle')}<br>${esc(t.notFound)}</p><a class="btn" href="/">${esc(t.bookNow)}</a></div></main></body></html>`;
+    return `${head({ s, lang, t, title: s.name, description: s.name, baseUrl, basePath, robots: 'noindex' })}
+<body class="theme-${theme}">${shopHeader({ s, t, lang, now, languages: [], basePath })}
+<main class="flow"><div class="ticket"><p class="empty">${icon('x-circle')}<br>${esc(t.notFound)}</p><a class="btn" href="${basePath}/">${esc(t.bookNow)}</a></div></main></body></html>`;
   }
   const statusCls = { pending: 'warn', confirmed: 'ok', completed: 'ok', noshow: 'bad', cancelled: 'bad' }[b.status];
   const digits = String(s.whatsapp || '').replace(/\D/g, '');
-  return `${head({ s, lang, t, title: `${t.yourBooking} — ${s.name}`, description: s.name, baseUrl, robots: 'noindex' })}
+  return `${head({ s, lang, t, title: `${t.yourBooking} — ${s.name}`, description: s.name, baseUrl, basePath, robots: 'noindex' })}
 <body class="theme-${theme}">
-${shopHeader({ s, t, lang, now, languages: [] })}
+${shopHeader({ s, t, lang, now, languages: [], basePath })}
 <main class="flow">
   <div class="ticket" data-token="${esc(b.token)}">
     <div class="ticket-head">
@@ -272,11 +275,11 @@ ${shopHeader({ s, t, lang, now, languages: [] })}
       ${!payOnline && safeUrl(s.paymentLink) ? `<a class="btn" href="${esc(safeUrl(s.paymentLink))}" target="_blank" rel="noopener">${icon('cash')}${esc(t.payNow)}</a>` : ''}
     </div>` : ''}
     <div class="actions">
-      ${['pending', 'confirmed'].includes(b.status) ? `<a class="btn" href="/b/${esc(b.token)}.ics" download>${icon('calendar-plus')}${esc(t.addCalendar)}</a>` : ''}
+      ${['pending', 'confirmed'].includes(b.status) ? `<a class="btn" href="${basePath}/b/${esc(b.token)}.ics" download>${icon('calendar-plus')}${esc(t.addCalendar)}</a>` : ''}
       ${digits ? `<a class="btn wa" href="https://wa.me/${esc(digits)}" target="_blank" rel="noopener">${icon('whatsapp')}WhatsApp</a>` : ''}
       ${canCancel ? `<button class="btn ghost danger" type="button" id="cancel">${icon('x-circle')}${esc(t.cancelBooking)}</button>` : ''}
       ${['pending', 'confirmed'].includes(b.status) && !canCancel ? `<p class="muted small center">${esc(t.cantCancel)}</p>` : ''}
-      <a class="btn ghost" href="/">${icon('calendar')}${esc(t.bookAnother)}</a>
+      <a class="btn ghost" href="${basePath}/">${icon('calendar')}${esc(t.bookAnother)}</a>
     </div>
   </div>
 </main>
@@ -287,7 +290,7 @@ ${shopHeader({ s, t, lang, now, languages: [] })}
   if (pay) pay.addEventListener('click', async () => {
     pay.disabled = true;
     try {
-      const res = await fetch('/api/bookings/${esc(b.token)}/checkout', { method: 'POST', headers: { 'X-Hajz': '1', 'Content-Type': 'application/json' }, body: '{}' });
+      const res = await fetch('${basePath}/api/bookings/${esc(b.token)}/checkout', { method: 'POST', headers: { 'X-Hajz': '1', 'Content-Type': 'application/json' }, body: '{}' });
       const r = await res.json();
       if (!res.ok) throw new Error(r.error);
       location.href = r.url;
@@ -301,7 +304,7 @@ ${shopHeader({ s, t, lang, now, languages: [] })}
   btn.addEventListener('click', async () => {
     if (!confirm(${inlineJson(t.cancelConfirm)})) return;
     btn.disabled = true;
-    const res = await fetch('/api/bookings/${esc(b.token)}/cancel', { method: 'POST', headers: { 'X-Hajz': '1' } });
+    const res = await fetch('${basePath}/api/bookings/${esc(b.token)}/cancel', { method: 'POST', headers: { 'X-Hajz': '1' } });
     if (res.ok) location.reload();
     else { alert(${inlineJson(t.cantCancel)}); btn.disabled = false; }
   });
@@ -311,10 +314,10 @@ ${shopHeader({ s, t, lang, now, languages: [] })}
 </html>`;
 }
 
-function renderPoster({ settings: s, svg, lang, url }) {
+function renderPoster({ settings: s, svg, lang, url, basePath = '' }) {
   const t = strings(lang);
   const color = safeColor(s.color);
-  const logo = safeUrl(s.logo);
+  const logo = withBase(s.logo, basePath);
   return `<!doctype html>
 <html lang="${esc(lang)}" dir="${t.dir}">
 <head><meta charset="utf-8"><title>QR — ${esc(s.name)}</title>
@@ -338,12 +341,12 @@ function renderPoster({ settings: s, svg, lang, url }) {
 </body></html>`;
 }
 
-function renderManifest(s) {
-  const logo = safeUrl(s.logo);
+function renderManifest(s, basePath = '') {
+  const logo = withBase(s.logo, basePath);
   return {
     name: s.name,
     short_name: String(s.name).slice(0, 12),
-    start_url: '/',
+    start_url: basePath ? `${basePath}/` : '/',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: safeColor(s.color),
