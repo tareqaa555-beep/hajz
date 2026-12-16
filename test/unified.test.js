@@ -106,7 +106,7 @@ after(async () => {
 test('legacy salon migrates once and the directory groups entities into sections', async () => {
   const home = await call('GET', '/');
   assert.equal(home.status, 200);
-  const order = ['الصالونات', 'العيادات', 'مراكز التدريب', 'خدمات أخرى'].map((h) => home.text.indexOf(`<h2>${h}</h2>`));
+  const order = ['الصالونات', 'العيادات', 'مراكز التدريب', 'خدمات أخرى'].map((h) => home.text.indexOf(`sec-pill">${h}`));
   assert.ok(order.every((i) => i >= 0), 'all four section headings visible');
   assert.ok(order[0] < order[1] && order[1] < order[2] && order[2] < order[3], 'sections in fixed order');
   const at = (s) => home.text.indexOf(s);
@@ -167,6 +167,21 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.ok(home.text.includes('data-slug="salon-abood"'));
   assert.ok(home.text.includes('data-fav="salon-abood"'));
   assert.ok(home.text.includes('data-filter="clinics"'));
+  assert.ok(home.text.includes('border-radius:28px'), 'floating dock rounded');
+  assert.ok(home.text.includes('backdrop-filter'), 'dock blur');
+  assert.ok(home.text.includes('id="clear-search"'));
+  assert.ok(home.text.includes('دوّر على صالون، عيادة، مركز تدريب...'), 'Yemeni search placeholder');
+  assert.ok(home.text.includes('id="fav-count"'), 'favorites count badge');
+  assert.ok(home.text.includes('sec-pill'), 'section title pill');
+  assert.ok(home.text.includes('status-badge'));
+  assert.ok(home.text.includes('svc-chip'));
+  assert.ok(home.text.includes('شوف الخدمات واحجز'));
+  assert.ok(home.text.includes('demo-badge'));
+  assert.ok(home.text.includes('data-empty-home'));
+  assert.ok(home.text.includes('prefers-reduced-motion'));
+  assert.ok(!home.text.includes('data-tab="create"'), 'no central create button');
+  const dirScript = home.text.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new Function(dirScript), 'directory inline script parses');
   const page = await call('GET', '/e/salon-abood');
   assert.equal(page.status, 200);
   assert.ok(!page.text.includes('bottom-nav'), 'entity page unchanged: no customer bottom nav');
@@ -175,6 +190,8 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.equal(admin.status, 200);
   assert.ok(!admin.text.includes('bottom-nav'));
   assert.ok(!admin.text.includes('data-tab="bookings"'));
+  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count'), 'entity page has no directory dock pieces');
+  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search'), 'admin panel has no directory dock pieces');
 });
 
 test('entities are isolated: bookings, slots, admin lists and passwords', async () => {

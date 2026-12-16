@@ -233,7 +233,7 @@ function createUnifiedApp(o = {}) {
     const chips = [{ key: 'all', title: 'الكل' }, ...SECTIONS.map((s) => ({ key: s.key, title: s.title }))];
     const sectionsHtml = bySection.map(({ sec, items }) => `
     <section class="dir-section" data-section="${esc(sec.key)}">
-      <h2>${esc(sec.title)}</h2>
+      <h2 class="sec-title"><span class="sec-pill">${esc(sec.title)}<span class="sec-count">${items.length}</span></span></h2>
       <div class="cards">
         ${items.map((v) => {
           const search = `${v.name} ${v.address} ${v.typeLabel} ${v.services.join(' ')} ${v.tagline}`.toLowerCase();
@@ -242,12 +242,12 @@ function createUnifiedApp(o = {}) {
           <a class="card-link" href="${esc(v.url)}" aria-label="احجز عند ${esc(v.name)}">
           <span class="avatar" style="--h:${hueFor(v.name)}">${esc(initials(v.name))}</span>
           <span class="card-main">
-            <b>${esc(v.name)}</b>
+            <b>${esc(v.name)}${v.demo ? `<span class="demo-badge">تجريبي</span>` : ''}</b>
             <small class="type">${esc(v.typeLabel)}</small>
             ${v.address ? `<small>${esc(v.address)}</small>` : ''}
-            ${sub ? `<small>${esc(sub)}</small>` : ''}
-            <small class="status ${v.open ? 'open' : 'closed'}">${esc(v.statusText)}</small>
-            <small class="go">احجز هنا</small>
+            ${v.services.length ? `<span class="svc-chips">${v.services.map((x) => `<span class="svc-chip">${esc(x)}</span>`).join('')}</span>` : (v.tagline ? `<small>${esc(v.tagline)}</small>` : '')}
+            <span class="status-badge ${v.open ? 'open' : 'closed'}"><i aria-hidden="true"></i>${esc(v.statusText)}</span>
+            <small class="go">شوف الخدمات واحجز</small>
           </span>
           </a>
           <span class="side-actions">
@@ -273,24 +273,24 @@ function createUnifiedApp(o = {}) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
-.wrap{max-width:860px;margin:0 auto;padding:20px 16px calc(104px + env(safe-area-inset-bottom))}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px calc(124px + env(safe-area-inset-bottom))}
 header{text-align:center;padding:24px 0 8px}header img{width:64px;height:64px}
 h1{margin:8px 0 4px;font-size:30px;color:#C2451E}.sub{margin:0;color:#7a6a61}
-.filters{margin:18px 0 4px;scroll-margin-top:12px}
-.search input{width:100%;font:inherit;padding:13px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
-.chip{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:7px 16px;cursor:pointer;min-height:38px}
+.filters{position:sticky;top:8px;z-index:40;margin:18px 0 6px;padding:10px;border-radius:24px;background:rgba(250,246,242,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(90,45,20,.08);scroll-margin-top:12px}
+.search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#8a7768;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(90,45,20,.05)}.clear-search{position:absolute;inset-inline-end:8px;width:40px;height:40px;border-radius:999px;border:0;background:#fff1e5;color:#8a4a2b;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
+.chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
+.chip{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:8px 18px;cursor:pointer;min-height:44px;flex:0 0 auto;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .chip.on{background:#C2451E;border-color:#C2451E;color:#fff}
-.dir-section h2{font-size:22px;margin:28px 0 10px;color:#3a2a21}
+.dir-section h2{margin:30px 0 12px;font-size:20px}.sec-pill{display:inline-flex;align-items:center;gap:9px;background:#C2451E;color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
 .cards{display:grid;gap:10px}
 @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
-.card{display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid #eee0d3;border-radius:18px;padding:14px 16px;color:inherit}
+.card{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px;color:inherit;box-shadow:0 6px 20px rgba(90,45,20,.06);transition:transform .15s ease,box-shadow .15s ease}
 .card:active{transform:scale(.99)}
 .card-link{display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-decoration:none;color:inherit}
-.avatar{flex:0 0 auto;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:23px;font-weight:800;color:#fff;background:hsl(var(--h) 62% 52%)}
+.avatar{flex:0 0 auto;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:25px;font-weight:800;color:#fff;background:hsl(var(--h) 62% 52%);box-shadow:inset 0 -8px 16px rgba(0,0,0,.08)}
 .card-main{display:flex;flex-direction:column;gap:1px;min-width:0}.card-main b{font-size:17px}
 .card-main small{color:#8a7768;font-size:13px}.card-main .type{color:#C2451E;font-weight:700}.card-main .go{color:#C2451E;font-weight:800}
-.card-main .status.open{color:#1d8a4e;font-weight:700}.card-main .status.closed{color:#b06a00;font-weight:700}
+.status-badge{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:800;margin-top:5px}.status-badge i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}.status-badge.open{background:#e7f6ee;color:#146c43}.status-badge.closed{background:#fdf0e0;color:#8f5600}.svc-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.svc-chip{background:#faf1e8;border:1px solid #ecdcc9;border-radius:999px;padding:2px 11px;font-size:12.5px;font-weight:700;color:#6b5546}.demo-badge{display:inline-block;background:#ffd23f;color:#2b211c;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:800;margin-inline-start:6px;vertical-align:2px}
 .side-actions{display:flex;flex-direction:column;align-items:center;gap:8px;margin-inline-start:auto}
 .fav-btn{width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#b39a86;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .fav-btn.on{background:#fff1e5;border-color:#C2451E;color:#C2451E}
@@ -305,13 +305,13 @@ h1{margin:8px 0 4px;font-size:30px;color:#C2451E}.sub{margin:0;color:#7a6a61}
 .saved-item a{flex:1;min-width:0;color:#C2451E;font-weight:800;text-decoration:none;overflow-wrap:anywhere}
 .remove-btn{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#8a3b12;border-radius:999px;padding:8px 14px;cursor:pointer}
 .error{color:#b3261e;font-weight:700}
-.empty{text-align:center;color:#8a7768;padding:28px 0}
+.empty{text-align:center;color:#8a7768;padding:34px 18px}.empty-icon{display:grid;place-items:center;color:#C2451E;margin-bottom:12px}.empty-icon svg{width:38px;height:38px}.empty-action{margin-top:14px;font:inherit;font-weight:800;border:0;border-radius:999px;background:#C2451E;color:#fff;padding:10px 22px;min-height:44px;cursor:pointer}
 footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{color:#C2451E}
-.bottom-nav{position:fixed;right:0;left:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(255,255,255,.97);border-top:1px solid #eee0d3;box-shadow:0 -8px 24px rgba(90,45,20,.08);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.bottom-nav button{font:inherit;font-size:12px;font-weight:700;color:#8a7768;background:transparent;border:0;border-radius:14px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.bottom-nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:560px;margin-inline:auto;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid #f0e2d3;border-radius:28px;box-shadow:0 16px 36px rgba(90,45,20,.18);padding:8px}
+.bottom-nav button{font:inherit;font-size:12px;font-weight:800;color:#7a6a61;background:transparent;border:0;border-radius:20px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;white-space:nowrap;transition:background .15s ease,color .15s ease}
 .bottom-nav button svg{width:23px;height:23px}
-.bottom-nav button.on{color:#C2451E;background:#fff1e5}
-.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.primary:focus-visible,.remove-btn:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.bottom-nav button.on{color:#fff;background:#C2451E;box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
+.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn{transition:none!important}.card:active{transform:none!important}}
 </style>
 </head>
 <body><div class="wrap">
@@ -322,17 +322,17 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 </header>
 <main id="view-home">
 <div class="filters" id="filters">
-<div class="search"><input id="q" type="search" placeholder="ابحث عن جهة أو خدمة..." aria-label="بحث"></div>
+<div class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على صالون، عيادة، مركز تدريب..." aria-label="بحث"><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
 <div class="chips">${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}">${esc(c.title)}</button>`).join('')}</div>
 </div>
 ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</p>'}
-<p class="empty" id="no-results" hidden>ما ظهرت أي جهة مطابقة لبحثك</p>
+<div class="empty" id="no-results" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>ما ظهرت أي جهة مطابقة لبحثك<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
 </main>
 <section class="panel" id="view-favorites" hidden>
 <h2>المفضلة</h2>
 <p class="note">الجهات اللي تعلمها بنجمة تنحفظ على هذا الجوال فقط.</p>
 <div class="cards" id="favorites-list"></div>
-<p class="empty" id="favorites-empty">لسا ما علمت أي جهة كمفضلة. اضغط النجمة على بطاقة أي جهة وبتظهر هنا.</p>
+<div class="empty" id="favorites-empty"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5l2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.9l6-.9z"/></svg></span>لسا ما علمت أي جهة كمفضلة. اضغط النجمة على بطاقة أي جهة وبتظهر هنا.<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
 </section>
 <section class="panel" id="view-bookings" hidden>
 <h2>حجوزاتي</h2>
@@ -343,14 +343,14 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
 <p class="error" id="booking-error" hidden>هذا مو رابط إدارة حجز صحيح. الصق الرابط اللي ظهر لك بعد الحجز.</p>
 </form>
 <div class="saved-list" id="bookings-list"></div>
-<p class="empty" id="bookings-empty">ما في حجوزات محفوظة على هذا الجوال ذلحين.</p>
+<div class="empty" id="bookings-empty"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>ما في حجوزات محفوظة على هذا الجوال ذلحين.<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
 </section>
 <footer>نظام حجز مجاني ومفتوح المصدر بواسطة <a href="https://github.com/tareqaa555-beep/hajz" target="_blank" rel="noopener">Hajz</a></footer>
 </div>
 <nav class="bottom-nav" aria-label="التنقل السفلي">
 <button type="button" data-tab="home" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button>
 <button type="button" data-tab="categories"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>الأقسام</span></button>
-<button type="button" data-tab="favorites"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.9l6-.9z"/></svg><span>المفضلة</span></button>
+<button type="button" data-tab="favorites"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.9l6-.9z"/></svg><span>المفضلة</span><span class="fav-count" id="fav-count" hidden>0</span></button>
 <button type="button" data-tab="bookings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>حجوزاتي</span></button>
 </nav>
 <script>
@@ -368,6 +368,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   const bookingForm = document.getElementById('booking-form');
   const bookingUrl = document.getElementById('booking-url');
   const bookingError = document.getElementById('booking-error');
+  const clearSearch = document.getElementById('clear-search');
+  const favCount = document.getElementById('fav-count');
   const FAV_KEY = 'hajz:favorite-entities';
   const BOOK_KEY = 'hajz:my-bookings';
   let cat = 'all';
@@ -400,6 +402,7 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
       sec.hidden = visible === 0;
     });
     document.getElementById('no-results').hidden = anyVisible;
+    if (clearSearch) clearSearch.hidden = !needle;
   }
 
   function setChip(next) {
@@ -410,6 +413,7 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
 
   function refreshFavoriteButtons() {
     const favs = new Set(favorites());
+    if (favCount) { favCount.textContent = String(favs.size); favCount.hidden = favs.size === 0; }
     document.querySelectorAll('[data-fav]').forEach((btn) => {
       const on = favs.has(btn.dataset.fav);
       btn.classList.toggle('on', on);
@@ -498,6 +502,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   }
 
   q.addEventListener('input', apply);
+  if (clearSearch) clearSearch.addEventListener('click', () => { q.value = ''; apply(); q.focus(); });
+  document.querySelectorAll('[data-empty-home]').forEach((btn) => btn.addEventListener('click', () => resetHome('home')));
   chips.forEach((chip) => chip.addEventListener('click', () => setChip(chip.dataset.filter)));
 
   tabs.forEach((btn) => btn.addEventListener('click', () => {
@@ -525,7 +531,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
     const raw = bookingUrl.value.trim();
     let parsed = null;
     try { parsed = new URL(raw, window.location.origin); } catch { parsed = null; }
-    const okPath = parsed && parsed.origin === window.location.origin && (/^\/e\/[a-z0-9][a-z0-9-]*\/b\/[A-Za-z0-9_-]+$/.test(parsed.pathname) || /^\/b\/[A-Za-z0-9_-]+$/.test(parsed.pathname));
+    const parts = parsed ? parsed.pathname.split('/').filter(Boolean) : [];
+    const okPath = !!parsed && parsed.origin === window.location.origin && ((parts.length === 4 && parts[0] === 'e' && /^[a-z0-9][a-z0-9-]*$/.test(parts[1]) && parts[2] === 'b' && /^[A-Za-z0-9_-]+$/.test(parts[3])) || (parts.length === 2 && parts[0] === 'b' && /^[A-Za-z0-9_-]+$/.test(parts[1])));
     if (!okPath) {
       bookingError.hidden = false;
       return;
