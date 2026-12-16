@@ -422,6 +422,155 @@ test('join requests: public form, validation, central-only list, centered two-to
   assert.equal(readRequests().length, beforeInvalid, 'storage back to pre-test count after delete');
 });
 
+test('all-at-once additions: convert request, new counter, city/open filters, share+QR, installable directory', async () => {
+  const postForm = async (fields) => {
+    const res = await fetch(base + '/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields).toString(),
+    });
+    return { status: res.status, text: await res.text() };
+  };
+  const readRequests = () => {
+    const f = path.join(dir, 'join-requests.json');
+    if (!fs.existsSync(f)) return [];
+    const data = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return Array.isArray(data) ? data : data.requests || [];
+  };
+  clock.minutes = 10 * 60 + 30;
+  try {
+    const home = await call('GET', '/');
+    assert.equal(home.status, 200);
+    // City + open-now filters (directory layer only, real city values only).
+    assert.ok(home.text.includes('data-city-filter="all"'), 'all-cities filter');
+    assert.ok(home.text.includes('كل المدن'), 'all-cities label');
+    assert.ok(home.text.includes('data-city-filter="صنعاء"'), 'city filter from real/demo addresses without the demo suffix');
+    assert.ok(!home.text.includes('data-city-filter="صنعاء (عنوان تجريبي)"'), 'demo suffix stripped from city filter value');
+    assert.ok(home.text.includes('data-city="صنعاء"'), 'card carries its city');
+    assert.ok(home.text.includes('data-open-now'), 'open-now toggle present');
+    assert.ok(home.text.includes('>مفتوح ذلحين</button>'), 'open-now label');
+    assert.ok(home.text.includes('data-open="true"'), 'salon is open at 10:30 Monday per its own hours');
+    assert.ok(home.text.includes('card.dataset.city'), 'city filter wired in directory script');
+    assert.ok(home.text.includes('card.dataset.open'), 'open-now filter wired in directory script');
+    assert.ok(home.text.includes("chip.setAttribute('aria-pressed'"), 'filter chips keep pressed state');
+    // Share + QR (directory layer only).
+    assert.ok(home.text.includes('data-share-directory'), 'directory share button');
+    assert.ok(home.text.includes('data-share-slug="salon-abood"'), 'per-entity share button on salon card');
+    assert.ok(home.text.includes('id="share-sheet"'), 'share sheet present');
+    assert.ok(home.text.includes('data-share-copy'), 'copy-link action in share sheet');
+    assert.ok(home.text.includes('data-share-wa'), 'WhatsApp action in share sheet');
+    assert.ok(home.text.includes('wa.me/?text='), 'WhatsApp share link built in script');
+    assert.ok(home.text.includes('navigator.clipboard'), 'copy uses clipboard with fallback');
+    assert.ok(home.text.includes('data-qr-for="salon-abood"'), 'QR bank entry for salon');
+    assert.ok(home.text.includes('data-qr-for="__directory__"'), 'QR bank entry for whole directory');
+    assert.ok(home.text.includes('<svg xmlns="http://www.w3.org/2000/svg"'), 'server-rendered QR SVG embedded');
+    assert.ok(home.text.includes('share-qr-box'), 'share sheet QR box');
+    assert.ok(home.text.includes('علّقه في المحل'), 'QR print/hang hint in Yemeni');
+    // Installable single Hajz directory (PWA, no account).
+    assert.ok(home.text.includes('id="install-hajz"'), 'install button in directory');
+    assert.ok(home.text.includes('ثبّت حجز على جوالك'), 'install button label');
+    assert.ok(home.text.includes('beforeinstallprompt'), 'install prompt handling');
+    assert.ok(home.text.includes('إضافة إلى الشاشة الرئيسية'), 'iPhone fallback hint');
+    assert.ok(home.text.includes("'/directory-sw.js'"), 'directory service worker registered from root page only');
+    const dirScript = home.text.match(/<script>([\s\S]*?)<\/script>/)[1];
+    assert.doesNotThrow(() => new Function(dirScript), 'updated directory inline script parses');
+    // Root manifest: scope/start at /, existing icons that really exist.
+    const rootManifest = await call('GET', '/manifest.webmanifest');
+    assert.equal(rootManifest.status, 200);
+    assert.equal(rootManifest.json.name, 'حجز Hajz');
+    assert.equal(rootManifest.json.start_url, '/');
+    assert.equal(rootManifest.json.scope, '/');
+    assert.equal(rootManifest.json.display, 'standalone');
+    assert.ok(rootManifest.json.icons.some((i) => i.src === '/img/icon-192.png' && i.sizes === '192x192'), 'root manifest 192 icon');
+    assert.ok(rootManifest.json.icons.some((i) => i.src === '/img/icon-512.png' && i.sizes === '512x512'), 'root manifest 512 icon');
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'icon-192.png')), '192 icon file exists');
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'icon-512.png')), '512 icon file exists');
+    const entityManifest = await call('GET', '/e/salon-abood/manifest.webmanifest');
+    assert.equal(entityManifest.json.start_url, '/e/salon-abood/', 'entity manifest unchanged');
+    const sw = await call('GET', '/directory-sw.js');
+    assert.equal(sw.status, 200);
+    assert.ok(sw.text.includes("addEventListener('fetch'"), 'directory SW has fetch handler');
+    assert.ok(sw.text.includes("addEventListener('install'"), 'directory SW installs');
+    assert.ok(!sw.text.includes('caches.open'), 'directory SW caches nothing (passthrough only)');
+    // Entity page and shop admin carry none of the new directory pieces.
+    const page = await call('GET', '/e/salon-abood');
+    assert.equal(page.status, 200);
+    for (const piece of ['data-share-slug', 'install-hajz', 'directory-sw', 'data-open-now', 'share-qr-box', 'data-city-filter']) {
+      assert.ok(!page.text.includes(piece), 'entity page has no ' + piece);
+    }
+    const admin = await call('GET', '/e/salon-abood/admin');
+    assert.equal(admin.status, 200);
+    for (const piece of ['data-share-slug', 'install-hajz', 'directory-sw', 'data-open-now', 'share-qr-box', 'data-city-filter']) {
+      assert.ok(!admin.text.includes(piece), 'shop admin has no ' + piece);
+    }
+    // Central panel ships convert + counter + per-entity copy-link (existing design).
+    const centralJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'central.js'), 'utf8');
+    assert.ok(centralJs.includes('حوّله لجهة'), 'convert button in central panel');
+    assert.ok(centralJs.includes('data-join-convert'), 'convert wiring in central panel');
+    assert.ok(centralJs.includes('طلبات جديدة:'), 'new-requests counter label');
+    assert.ok(centralJs.includes('data-new-count'), 'new-requests counter badge');
+    assert.ok(centralJs.includes('data-copy-link'), 'per-entity copy-link in central panel');
+    assert.ok(centralJs.includes('convertingJoinId'), 'convert flow remembers the source request');
+    assert.ok(centralJs.includes("status: 'converted'"), 'panel marks the request converted after creation');
+    assert.ok(centralJs.includes('رابط الجهة مستخدم من قبل'), 'Arabic slug-taken message keeps owner input flow');
+    assert.ok(centralJs.includes('f.tagline.value = String(view.services'), 'join services prefill the entity tagline');
+    // Convert flow end-to-end (local temp data only, test password only).
+    const listBefore = await call('GET', '/api/central/join-requests', undefined, { cookie: centralCookie });
+    assert.equal(listBefore.status, 200);
+    const newBefore = listBefore.json.newCount;
+    assert.equal(typeof newBefore, 'number', 'central list reports newCount');
+    assert.equal(newBefore, listBefore.json.requests.filter((r) => r.status === 'new').length, 'newCount matches new requests');
+    const submitted = await postForm({
+      businessName: 'محل تحويل تجريبي', type: 'salon', city: 'تعز، شارع جمال',
+      requesterName: 'صاحب طلب التحويل', whatsapp: '+967777000222',
+      services: 'قص وصبغة تجريبي', notes: 'طلب تحويل محلي للاختبار',
+    });
+    assert.equal(submitted.status, 200);
+    const item = readRequests().find((r) => r.whatsapp === '+967777000222');
+    assert.ok(item && item.status === 'new', 'conversion source request stored as new');
+    const listNew = await call('GET', '/api/central/join-requests', undefined, { cookie: centralCookie });
+    assert.equal(listNew.json.newCount, newBefore + 1, 'counter rises for the new request');
+    const collision = await call('POST', '/api/central/entities', {
+      name: 'محل تحويل تجريبي', type: 'salon', slug: 'salon-abood', address: 'تعز، شارع جمال',
+      whatsapp: '+967777000222', tagline: 'قص وصبغة تجريبي', password: 'converted-secret-123', sample: true,
+    }, { cookie: centralCookie });
+    assert.equal(collision.status, 400);
+    assert.equal(collision.json.error, 'slug_taken', 'slug collision blocked, nothing overwritten');
+    const stillNew = await call('GET', '/api/central/join-requests', undefined, { cookie: centralCookie });
+    assert.ok(stillNew.json.requests.some((r) => r.id === item.id && r.status === 'new'), 'request stays new after failed creation');
+    const created = await call('POST', '/api/central/entities', {
+      name: 'محل تحويل تجريبي', type: 'salon', slug: 'converted-tajribi', address: 'تعز، شارع جمال',
+      whatsapp: '+967777000222', tagline: 'قص وصبغة تجريبي', password: 'converted-secret-123', sample: true,
+    }, { cookie: centralCookie });
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    assert.equal(created.json.slug, 'converted-tajribi');
+    const converted = await call('PUT', '/api/central/join-requests/' + item.id, { status: 'converted', slug: 'converted-tajribi' }, { cookie: centralCookie });
+    assert.equal(converted.status, 200, JSON.stringify(converted.json));
+    assert.equal(converted.json.status, 'converted');
+    assert.equal(converted.json.convertedSlug, 'converted-tajribi');
+    const again = await call('PUT', '/api/central/join-requests/' + item.id, { status: 'converted', slug: 'converted-tajribi' }, { cookie: centralCookie });
+    assert.equal(again.status, 200, 're-marking converted is idempotent');
+    const revert = await call('PUT', '/api/central/join-requests/' + item.id, { status: 'reviewed' }, { cookie: centralCookie });
+    assert.equal(revert.status, 400);
+    assert.equal(revert.json.error, 'already_converted', 'converted request cannot revert or convert twice');
+    const listAfter = await call('GET', '/api/central/join-requests', undefined, { cookie: centralCookie });
+    assert.equal(listAfter.json.newCount, newBefore, 'counter drops after conversion');
+    const convertedPage = await call('GET', '/e/converted-tajribi');
+    assert.equal(convertedPage.status, 200);
+    assert.ok(convertedPage.text.includes('محل تحويل تجريبي'), 'converted entity page shows the business name');
+    assert.ok(convertedPage.text.includes('قص وصبغة تجريبي'), 'join services became the entity tagline');
+    const convertedLogin = await call('POST', '/e/converted-tajribi/api/login', { password: 'converted-secret-123' });
+    assert.equal(convertedLogin.status, 200, 'owner-set password from the form opens the converted entity panel');
+    const removedEntity = await call('DELETE', '/api/central/entities/' + created.json.id, { confirm: 'converted-tajribi' }, { cookie: centralCookie });
+    assert.equal(removedEntity.status, 200, JSON.stringify(removedEntity.json));
+    const removedRequest = await call('DELETE', '/api/central/join-requests/' + item.id, {}, { cookie: centralCookie });
+    assert.equal(removedRequest.status, 200);
+    assert.ok(!readRequests().some((r) => r.id === item.id), 'test request cleaned out of temp storage');
+  } finally {
+    clock.minutes = 8 * 60;
+  }
+});
+
 test('central panel stays locked when no central password is configured', async () => {
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hajz-unified-locked-'));
   const lockedApp = createUnifiedApp({ dataDir: dir2, createApp, clock: () => clock, centralPassword: '', seedDemo: false, quiet: true });

@@ -25,7 +25,17 @@
       el.className = 'err';
       app.prepend(el);
     }
-    el.textContent = (err && (err.code || err.message)) || 'error';
+    const messages = {
+      slug_taken: 'رابط الجهة مستخدم من قبل، اختر رابطًا ثانيًا.',
+      invalid_slug: 'رابط الجهة غير صالح، استخدم حروف إنجليزية صغيرة وأرقام وشرطات فقط.',
+      weak_password: 'كلمة المرور قصيرة، لازم 8 أحرف على الأقل.',
+      name_required: 'اكتب اسم الجهة لو سمحت.',
+      invalid_type: 'اختار نوع الجهة من القائمة.',
+      already_converted: 'هذا الطلب تحوّل لجهة من قبل.',
+      entity_not_found: 'الجهة المرتبطة بالطلب غير موجودة.',
+    };
+    const code = err && (err.code || err.message);
+    el.textContent = messages[code] || code || 'error';
     el.hidden = false;
   }
 
@@ -72,6 +82,7 @@
         <button class="btn ghost sm" type="submit" style="flex:0 0 auto">حفظ كلمة المرور</button>
       </form>
       <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" data-copy-link>نسخ رابط الجهة</button>
         <button type="button" class="btn ghost sm" data-act="toggle">${v.status === 'suspended' ? 'تفعيل' : 'إيقاف'}</button>
         <button type="button" class="btn danger sm" data-act="delete">حذف الجهة</button>
       </div>
@@ -81,7 +92,10 @@
   function joinRequestRow(v) {
     const waDigits = String(v.whatsapp || '').replace(/[^\d]/g, '');
     const created = esc(String(v.createdAt || '').replace('T', ' ').slice(0, 16));
-    const statusLabel = v.status === 'reviewed' ? 'تمت المراجعة' : 'جديد';
+    const statusLabel = v.status === 'converted' ? 'تمت إضافتها كجهة' : (v.status === 'reviewed' ? 'تمت المراجعة' : 'جديد');
+    const convertedLine = v.status === 'converted' && v.convertedSlug
+      ? `<p style="margin:4px 0"><span class="muted">رابط الجهة:</span> <a href="/e/${esc(v.convertedSlug)}" target="_blank" rel="noopener" dir="ltr">/e/${esc(v.convertedSlug)}</a></p>`
+      : '';
     const wa = waDigits.length >= 8
       ? ` · <a href="https://wa.me/${esc(waDigits)}" target="_blank" rel="noopener" dir="ltr">${esc(v.whatsapp)}</a>`
       : ` · ${esc(v.whatsapp || '')}`;
@@ -91,23 +105,27 @@
       <p style="margin:4px 0"><span class="muted">صاحب الطلب:</span> ${esc(v.requesterName || '')}</p>
       ${v.services ? `<p style="margin:4px 0"><span class="muted">الخدمات:</span> ${esc(v.services)}</p>` : ''}
       ${v.notes ? `<p style="margin:4px 0"><span class="muted">ملاحظات:</span> ${esc(v.notes)}</p>` : ''}
+      ${convertedLine}
       <div class="row" style="margin-top:10px">
-        <button type="button" class="btn ghost sm" data-join-toggle>${v.status === 'reviewed' ? 'إرجاع كجديد' : 'تعليم كتمت المراجعة'}</button>
+        ${v.status === 'converted' ? '' : `<button type="button" class="btn ghost sm" data-join-convert>حوّله لجهة</button><button type="button" class="btn ghost sm" data-join-toggle>${v.status === 'reviewed' ? 'إرجاع كجديد' : 'تعليم كتمت المراجعة'}</button>`}
         <button type="button" class="btn danger sm" data-join-delete>حذف الطلب</button>
       </div>
     </div>`;
   }
 
   async function renderPanel() {
-    const [{ entities }, { requests }] = await Promise.all([
+    const [{ entities }, { requests, newCount }] = await Promise.all([
       api('GET', '/api/central/entities'),
       api('GET', '/api/central/join-requests'),
     ]);
     const joinRequests = Array.isArray(requests) ? requests : [];
+    const newCountValue = typeof newCount === 'number' ? newCount : joinRequests.filter((x) => x.status === 'new').length;
+    let convertingJoinId = '';
     app.innerHTML = `
     <div class="card">
       <h2>إضافة جهة جديدة</h2>
       <form id="create" class="grid">
+        <p class="muted" id="convert-note" hidden style="margin:0"></p>
         <label class="field">اسم الجهة<input name="name" required></label>
         <label class="field">نوع الجهة<select name="type">
           <option value="barber">حلاق</option><option value="salon">صالون تجميل</option>
@@ -116,6 +134,7 @@
         <label class="field">رابط الجهة (اختياري، إنجليزي صغير)<input name="slug" dir="ltr" placeholder="my-shop"></label>
         <label class="field">العنوان<input name="address"></label>
         <label class="field">واتساب<input name="whatsapp" dir="ltr"></label>
+        <label class="field">نبذة عن الجهة (تظهر في صفحتها)<input name="tagline" maxlength="160" placeholder="مثال: قص وصبغة وعناية بالشعر"></label>
         <label class="field">كلمة مرور لوحة الجهة<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
         <label class="row" style="align-items:center"><input name="sample" type="checkbox" checked style="width:auto"> أضف خدمات تجريبية جاهزة</label>
         <div><button class="btn" type="submit">إضافة جهة</button></div>
@@ -123,7 +142,7 @@
       <p class="muted">رابط صفحة كل جهة بيكون /e/&lt;slug&gt; ولوحتها /e/&lt;slug&gt;/admin</p>
     </div>
     <div class="card">
-      <h2>طلبات الإضافة</h2>
+      <h2>طلبات الإضافة <span class="badge" data-new-count>طلبات جديدة: ${newCountValue}</span></h2>
       ${joinRequests.length ? joinRequests.map(joinRequestRow).join('') : '<p class="muted">ما في طلبات إضافة بعد</p>'}
     </div>
     <div class="card">
@@ -141,18 +160,30 @@
       e.preventDefault();
       const f = e.target;
       try {
-        await api('POST', '/api/central/entities', {
+        const created = await api('POST', '/api/central/entities', {
           name: f.name.value, type: f.type.value, slug: f.slug.value.trim() || undefined,
           address: f.address.value, whatsapp: f.whatsapp.value, password: f.password.value,
+          tagline: f.tagline ? f.tagline.value : '',
           sample: f.sample.checked,
         });
+        if (convertingJoinId) {
+          await api('PUT', `/api/central/join-requests/${encodeURIComponent(convertingJoinId)}`, { status: 'converted', slug: created.slug });
+          convertingJoinId = '';
+        }
         renderPanel();
       } catch (err) { showError(err); }
     });
 
-    app.querySelectorAll('.entity').forEach((row) => {
+    app.querySelectorAll('.entity[data-id]').forEach((row) => {
       const id = row.dataset.id;
       const view = entities.find((v) => v.id === id);
+      if (!view) return;
+      const copyBtn = row.querySelector('[data-copy-link]');
+      if (copyBtn) copyBtn.addEventListener('click', async () => {
+        const url = window.location.origin + view.url;
+        try { await navigator.clipboard.writeText(url); copyBtn.textContent = 'نُسخ الرابط'; }
+        catch { prompt('انسخ رابط الجهة:', url); }
+      });
       row.querySelector('.edit').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -187,16 +218,39 @@
       const id = row.dataset.joinId;
       const view = joinRequests.find((v) => v.id === id);
       if (!view) return;
-      row.querySelector('[data-join-toggle]').addEventListener('click', async () => {
+      const convertBtn = row.querySelector('[data-join-convert]');
+      if (convertBtn) convertBtn.addEventListener('click', () => {
+        const f = document.getElementById('create');
+        if (!f) return;
+        convertingJoinId = id;
+        f.name.value = view.businessName || '';
+        f.type.value = view.type || 'other';
+        f.slug.value = '';
+        f.address.value = view.city || '';
+        f.whatsapp.value = view.whatsapp || '';
+        if (f.tagline) f.tagline.value = String(view.services || '').slice(0, 160);
+        f.password.value = '';
+        const note = document.getElementById('convert-note');
+        if (note) {
+          note.textContent = 'حوّلت طلب «' + (view.businessName || '') + '» — راجع البيانات، اكتب كلمة مرور لوحة الجهة بنفسك واضغط «إضافة جهة». ما بينشأ شي قبل ما تضغطها.';
+          note.hidden = false;
+        }
+        f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        f.password.focus();
+      });
+      const toggleBtn = row.querySelector('[data-join-toggle]');
+      if (toggleBtn) toggleBtn.addEventListener('click', async () => {
         try {
           await api('PUT', `/api/central/join-requests/${encodeURIComponent(id)}`, { status: view.status === 'reviewed' ? 'new' : 'reviewed' });
           renderPanel();
         } catch (err) { showError(err); }
       });
-      row.querySelector('[data-join-delete]').addEventListener('click', async () => {
+      const deleteBtn = row.querySelector('[data-join-delete]');
+      if (deleteBtn) deleteBtn.addEventListener('click', async () => {
         if (!confirm('حذف طلب الإضافة هذا من اللوحة؟')) return;
         try {
           await api('DELETE', `/api/central/join-requests/${encodeURIComponent(id)}`);
+          if (convertingJoinId === id) convertingJoinId = '';
           renderPanel();
         } catch (err) { showError(err); }
       });

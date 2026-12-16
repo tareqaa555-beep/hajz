@@ -21,6 +21,7 @@ const { loadSample } = require('./sample');
 const { validTimezone } = require('./schedule');
 const { hueFor } = require('./theme');
 const { LANGS } = require('./i18n');
+const QRCode = require('qrcode');
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const RESERVED = new Set(['admin', 'e', 'api', 'b', 'hub', 'uploads', 'www', 'app', 'mail', 'static', 'cdn', 'ftp', 'ns1', 'ns2', 'central', 'join']);
@@ -40,6 +41,15 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&':
 const initials = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
 const sectionFor = (type) => SECTIONS.find((s) => s.types.includes(type)) || SECTIONS[SECTIONS.length - 1];
 const countLabel = (n) => (n === 0 ? '0 جهة' : n === 1 ? 'جهة واحدة' : n === 2 ? 'جهتان' : n + ' جهات');
+const cityLabelFor = (address) => {
+  const a = clean(address, 120).replace(/\s*\(عنوان تجريبي\)\s*$/, '').trim();
+  if (!a) return '';
+  return a.split(/[،,]/)[0].trim();
+};
+async function qrSvgFor(url) {
+  try { return await QRCode.toString(url, { type: 'svg', margin: 1, width: 180 }); }
+  catch { return ''; }
+}
 
 function readJson(file) {
   try {
@@ -247,6 +257,7 @@ function createUnifiedApp(o = {}) {
       demo: !!entity.demo,
       name: s.name || entity.slug,
       address: s.address || '',
+      city: cityLabelFor(s.address || ''),
       whatsapp: s.whatsapp || '',
       tagline: s.tagline || '',
       typeLabel: TYPE_LABELS[entity.type] || TYPE_LABELS.other,
@@ -259,8 +270,14 @@ function createUnifiedApp(o = {}) {
     };
   }
 
-  function renderDirectory() {
+  async function renderDirectory(req) {
     const views = sortedEntities().filter((e) => e.status !== 'suspended').map(publicView);
+    const absoluteUrl = (pth) => {
+      try { return `${req.protocol}://${req.get('host')}${pth}`; } catch { return pth; }
+    };
+    const directoryQr = await qrSvgFor(absoluteUrl('/'));
+    for (const v of views) v.qrSvg = await qrSvgFor(absoluteUrl(v.url));
+    const cities = [...new Set(views.map((v) => v.city).filter(Boolean))];
     const bySection = SECTIONS.map((sec) => ({ sec, items: views.filter((v) => v.section.key === sec.key) })).filter((g) => g.items.length);
     const chips = [{ key: 'all', title: 'الكل' }, ...SECTIONS.map((s) => ({ key: s.key, title: s.title }))];
     const sectionsHtml = bySection.map(({ sec, items }) => `
@@ -270,7 +287,7 @@ function createUnifiedApp(o = {}) {
         ${items.map((v) => {
           const search = `${v.name} ${v.address} ${v.typeLabel} ${v.services.join(' ')} ${v.tagline}`.toLowerCase();
           const sub = v.services.length ? v.services.join(' · ') : v.tagline;
-          return `<article class="card" data-category="${esc(v.section.key)}" data-search="${esc(search)}" data-slug="${esc(v.slug)}" data-name="${esc(v.name)}">
+          return `<article class="card" data-category="${esc(v.section.key)}" data-search="${esc(search)}" data-slug="${esc(v.slug)}" data-name="${esc(v.name)}" data-city="${esc(v.city || '')}" data-open="${v.open ? 'true' : 'false'}">
           <a class="card-link" href="${esc(v.url)}" aria-label="احجز عند ${esc(v.name)}">
           <span class="avatar" style="--h:${hueFor(v.name)}">${esc(initials(v.name))}</span>
           <span class="card-main">
@@ -284,6 +301,7 @@ function createUnifiedApp(o = {}) {
           </a>
           <span class="side-actions">
             <button type="button" class="fav-btn" data-fav="${esc(v.slug)}" aria-pressed="false" aria-label="أضف إلى المفضلة">☆</button>
+            <button type="button" class="share-btn" data-share-slug="${esc(v.slug)}" data-share-name="${esc(v.name)}" data-share-url="${esc(v.url)}" aria-label="شارك ${esc(v.name)}">↗</button>
             <span class="chev">‹</span>
           </span>
         </article>`;
@@ -326,6 +344,28 @@ function createUnifiedApp(o = {}) {
 .fav-btn{width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#b39a86;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .fav-btn.on{background:#fff1e5;border-color:#C2451E;color:#C2451E}
 .chev{font-size:24px;color:#c9b3a2;line-height:1}
+.share-btn{width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E;font-size:19px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.city-chips{padding-top:2px}
+.open-chip{border-style:dashed}
+.share-row{display:flex;gap:8px;flex-wrap:wrap;padding:8px 6px 2px}
+.share-dir-btn,.install-btn{font:inherit;font-weight:800;border-radius:999px;min-height:44px;padding:9px 18px;cursor:pointer;border:1.5px solid #C2451E}
+.share-dir-btn{background:var(--hajz-grad-text);color:#fff;border-color:#C2451E}
+.install-btn{background:#fff;color:#C2451E}
+.install-hint{margin:6px 6px 0;color:#7a6a61;font-size:13px;line-height:1.7}
+.share-overlay{position:fixed;inset:0;z-index:90;background:rgba(43,33,28,.45);display:grid;place-items:end center;padding:12px}
+.share-overlay[hidden]{display:none}
+.share-sheet-card{background:#fff;border-radius:26px;max-width:420px;width:100%;padding:20px 18px calc(18px + env(safe-area-inset-bottom));text-align:center;box-shadow:0 24px 60px rgba(43,33,28,.35);max-height:92vh;overflow:auto}
+.share-sheet-card h2{margin:0 0 4px;font-size:21px;color:#3a2a21}
+.share-sub{margin:0 0 12px;color:#7a6a61;font-weight:700}
+.share-qr-box{display:grid;place-items:center;margin:8px auto}
+.share-qr-box svg{width:170px;height:170px;max-width:70vw}
+.share-hint{color:#8a7768;font-size:13px;line-height:1.8;margin:4px 0 12px}
+.share-link-label{display:grid;gap:6px;text-align:start;font-weight:700;font-size:14px;color:#3a2a21}
+.share-link-label input{font:inherit;font-size:14px;padding:11px 12px;border:1.5px solid #e5d9cf;border-radius:12px;background:#faf6f2;width:100%}
+.share-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:center;align-items:center}
+.share-wa{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 20px;min-height:48px;text-decoration:none}
+.share-status{color:#146c43;font-weight:700;min-height:24px;margin:8px 0 0}
+.share-btn:focus-visible,.share-dir-btn:focus-visible,.install-btn:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .panel h2{font-size:24px;margin:26px 0 8px;color:#3a2a21}
 .note{color:#7a6a61;line-height:1.8}
 .book-form{display:grid;gap:10px;margin:16px 0}
@@ -358,6 +398,16 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 <div class="filters" id="filters">
 <div class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على صالون، عيادة، مركز تدريب..." aria-label="بحث"><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
 <div class="chips">${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(c.title)}</button>`).join('')}</div>
+<div class="chips city-chips" id="city-filters" aria-label="فلترة حسب المدينة">
+<button type="button" class="chip on" data-city-filter="all" aria-pressed="true">كل المدن</button>
+${cities.map((c) => `<button type="button" class="chip" data-city-filter="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}
+<button type="button" class="chip open-chip" data-open-now aria-pressed="false">مفتوح ذلحين</button>
+</div>
+<div class="share-row">
+<button type="button" class="share-dir-btn" data-share-directory>شارك دليل حجز</button>
+<button type="button" class="install-btn" id="install-hajz">ثبّت حجز على جوالك</button>
+</div>
+<p class="install-hint" id="install-hint" hidden>في الآيفون: افتح قائمة المشاركة ثم «إضافة إلى الشاشة الرئيسية». في كروم أندرويد: قائمة ⋮ ثم «تثبيت التطبيق».</p>
 </div>
 <div class="cat-index" id="cat-index" hidden>
 <h2 class="cat-title">الأقسام</h2>
@@ -388,6 +438,25 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
 <div class="saved-list" id="bookings-list"></div>
 <div class="empty" id="bookings-empty"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>ما في حجوزات محفوظة على هذا الجوال ذلحين.<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
 </section>
+<div hidden id="share-qr-bank">
+<div class="share-qr" data-qr-for="__directory__">${directoryQr}</div>
+${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg || ''}</div>`).join('')}
+</div>
+<div class="share-overlay" id="share-sheet" hidden>
+<div class="share-sheet-card" role="dialog" aria-modal="true" aria-labelledby="share-title">
+<h2 id="share-title">شارك حجز</h2>
+<p class="share-sub" id="share-subtitle"></p>
+<div class="share-qr-box" id="share-qr-box" aria-label="رمز QR"></div>
+<p class="share-hint">اعرض الرمز أو اطبعه وعلّقه في المحل، الزبائن يمسحونه ويوصلون لصفحة الحجز على طول.</p>
+<label class="share-link-label">الرابط<input id="share-link" dir="ltr" readonly></label>
+<div class="share-actions">
+<button type="button" class="primary" data-share-copy>نسخ الرابط</button>
+<a class="share-wa" data-share-wa href="https://wa.me/" target="_blank" rel="noopener">واتساب</a>
+<button type="button" class="remove-btn" data-share-close>إغلاق</button>
+</div>
+<p class="share-status" id="share-status" role="status"></p>
+</div>
+</div>
 <footer>نظام حجز مجاني ومفتوح المصدر بواسطة <a href="https://github.com/tareqaa555-beep/hajz" target="_blank" rel="noopener">Hajz</a></footer>
 </div>
 <nav class="bottom-nav" aria-label="التنقل السفلي">
@@ -417,6 +486,19 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const favCount = document.getElementById('fav-count');
   const topbar = document.getElementById('topbar');
+  const cityChips = [...document.querySelectorAll('[data-city-filter]')];
+  const openChip = document.querySelector('[data-open-now]');
+  const installBtn = document.getElementById('install-hajz');
+  const installHint = document.getElementById('install-hint');
+  const shareSheet = document.getElementById('share-sheet');
+  const shareTitle = document.getElementById('share-title');
+  const shareSubtitle = document.getElementById('share-subtitle');
+  const shareQrBox = document.getElementById('share-qr-box');
+  const shareLink = document.getElementById('share-link');
+  const shareWa = document.querySelector('[data-share-wa]');
+  const shareStatus = document.getElementById('share-status');
+  const shareCopyBtn = document.querySelector('[data-share-copy]');
+  let deferredInstall = null;
   function updateTopbar() {
     if (topbar) topbar.classList.toggle('scrolled', window.scrollY > 36);
   }
@@ -425,6 +507,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   const FAV_KEY = 'hajz:favorite-entities';
   const BOOK_KEY = 'hajz:my-bookings';
   let cat = 'all';
+  let city = 'all';
+  let openNow = false;
   let tab = 'home';
 
   function readList(key) {
@@ -446,8 +530,10 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
       let visible = 0;
       sec.querySelectorAll('.card').forEach((card) => {
         const okCat = cat === 'all' || card.dataset.category === cat;
+        const okCity = city === 'all' || card.dataset.city === city;
+        const okOpen = !openNow || card.dataset.open === 'true';
         const okQ = !needle || card.dataset.search.includes(needle);
-        const show = okCat && okQ;
+        const show = okCat && okCity && okOpen && okQ;
         card.style.display = show ? '' : 'none';
         if (show) { visible++; anyVisible = true; }
       });
@@ -460,7 +546,7 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
 
   function updateCatIndex() {
     if (!catIndex) return;
-    catIndex.hidden = !(tab === 'categories' && !q.value.trim());
+    catIndex.hidden = !(tab === 'categories' && !q.value.trim() && city === 'all' && !openNow);
   }
 
   function scrollToSection(key) {
@@ -484,6 +570,25 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
     });
     apply();
     if (options && options.scroll && next !== 'all') scrollToSection(next);
+  }
+
+  function setCity(next) {
+    city = next;
+    cityChips.forEach((chip) => {
+      const on = chip.dataset.cityFilter === city;
+      chip.classList.toggle('on', on);
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    apply();
+  }
+
+  function setOpenNow(next) {
+    openNow = !!next;
+    if (openChip) {
+      openChip.classList.toggle('on', openNow);
+      openChip.setAttribute('aria-pressed', openNow ? 'true' : 'false');
+    }
+    apply();
   }
 
   function refreshFavoriteButtons() {
@@ -574,6 +679,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   function resetHome(nextTab) {
     q.value = '';
     setChip('all');
+    setCity('all');
+    setOpenNow(false);
     setTab(nextTab || 'home');
   }
 
@@ -582,6 +689,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   document.querySelectorAll('[data-empty-home]').forEach((btn) => btn.addEventListener('click', () => resetHome('home')));
   chips.forEach((chip) => chip.addEventListener('click', () => setChip(chip.dataset.filter, { scroll: true })));
   document.querySelectorAll('[data-cat-go]').forEach((btn) => btn.addEventListener('click', () => setChip(btn.dataset.catGo, { scroll: true })));
+  cityChips.forEach((chip) => chip.addEventListener('click', () => setCity(chip.dataset.cityFilter)));
+  if (openChip) openChip.addEventListener('click', () => setOpenNow(!openNow));
 
   tabs.forEach((btn) => btn.addEventListener('click', () => {
     const next = btn.dataset.tab;
@@ -621,6 +730,69 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
     bookingUrl.value = '';
     renderBookings();
   });
+
+  function shareTextFor(name, url) {
+    return name ? ('احجز عند ' + name + ' عبر حجز: ' + url) : ('شوف دليل حجز واحجز عند الجهة اللي تناسبك: ' + url);
+  }
+  function openShare(name, path, qrKey) {
+    if (!shareSheet) return;
+    const url = window.location.origin + path;
+    if (shareTitle) shareTitle.textContent = name ? ('شارك ' + name) : 'شارك دليل حجز';
+    if (shareSubtitle) shareSubtitle.textContent = name || 'حجز — كل الجهات في مكان واحد';
+    if (shareLink) shareLink.value = url;
+    if (shareWa) shareWa.href = 'https://wa.me/?text=' + encodeURIComponent(shareTextFor(name, url));
+    if (shareQrBox) {
+      const src = document.querySelector('[data-qr-for="' + qrKey + '"]');
+      shareQrBox.innerHTML = src ? src.innerHTML : '';
+    }
+    if (shareStatus) shareStatus.textContent = '';
+    shareSheet.hidden = false;
+    const closeBtn = shareSheet.querySelector('[data-share-close]');
+    if (closeBtn) closeBtn.focus();
+  }
+  function closeShare() { if (shareSheet) shareSheet.hidden = true; }
+  async function copyShareLink() {
+    const url = shareLink ? shareLink.value : '';
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(url); ok = true; }
+    } catch { ok = false; }
+    if (!ok) {
+      try {
+        if (shareLink) { shareLink.focus(); shareLink.select(); document.execCommand('copy'); ok = true; }
+      } catch { ok = false; }
+    }
+    if (shareStatus) shareStatus.textContent = ok ? 'نُسخ الرابط — الصقه وشاركه وين تبي.' : 'انسخ الرابط من الخانة فوق وشاركه.';
+  }
+  document.addEventListener('click', (event) => {
+    const dirBtn = event.target.closest ? event.target.closest('[data-share-directory]') : null;
+    if (dirBtn) { event.preventDefault(); openShare('', '/', '__directory__'); return; }
+    const btn = event.target.closest ? event.target.closest('[data-share-slug]') : null;
+    if (btn) { event.preventDefault(); openShare(btn.dataset.shareName || '', btn.dataset.shareUrl || '/', btn.dataset.shareSlug || '__directory__'); }
+  });
+  if (shareCopyBtn) shareCopyBtn.addEventListener('click', copyShareLink);
+  const shareCloseBtn = document.querySelector('[data-share-close]');
+  if (shareCloseBtn) shareCloseBtn.addEventListener('click', closeShare);
+  if (shareSheet) shareSheet.addEventListener('click', (event) => { if (event.target === shareSheet) closeShare(); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeShare(); });
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstall = event;
+    if (installBtn) installBtn.hidden = false;
+    if (installHint) installHint.hidden = true;
+  });
+  if (installBtn) installBtn.addEventListener('click', async () => {
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      try { await deferredInstall.userChoice; } catch { /* ignore */ }
+      deferredInstall = null;
+      return;
+    }
+    if (installHint) installHint.hidden = false;
+  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/directory-sw.js', { scope: '/' }).catch(() => {});
+  }
 
   refreshFavoriteButtons();
   renderFavorites();
@@ -726,9 +898,11 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   app.get('/healthz', (req, res) => res.json({ ok: true }));
   app.use(express.static(publicDir, { maxAge: '1h', index: false }));
 
-  app.get('/', (req, res) => {
-    res.setHeader('Cache-Control', 'no-cache');
-    res.type('html').send(renderDirectory());
+  app.get('/', async (req, res, next) => {
+    try {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('html').send(await renderDirectory(req));
+    } catch (err) { return next(err); }
   });
 
   app.get('/join', (req, res) => {
@@ -755,9 +929,14 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   });
 
   app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').send(JSON.stringify({
+    id: '/',
     name: 'حجز Hajz',
     short_name: 'حجز',
+    description: 'حجز — اختر الجهة اللي تبغى تحجز عندها',
+    lang: 'ar',
+    dir: 'rtl',
     start_url: '/',
+    scope: '/',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#C2451E',
@@ -895,15 +1074,26 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   central.get('/entities', (req, res) => res.json({ entities: sortedEntities().map((e) => publicView(e)) }));
 
   central.get('/join-requests', (req, res) => {
-    return res.json({ requests: [...readJoinRequests()].reverse() });
+    const requests = [...readJoinRequests()].reverse();
+    return res.json({ requests, newCount: requests.filter((x) => x.status === 'new').length });
   });
 
   central.put('/join-requests/:id', (req, res) => {
     const status = clean((req.body || {}).status, 20);
-    if (!['new', 'reviewed'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
+    if (!['new', 'reviewed', 'converted'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
     const list = readJoinRequests();
     const item = list.find((x) => x.id === req.params.id);
     if (!item) return res.status(404).json({ error: 'not_found' });
+    if (item.status === 'converted' && status !== 'converted') return res.status(400).json({ error: 'already_converted' });
+    if (status === 'converted') {
+      const slug = clean((req.body || {}).slug, 40).toLowerCase();
+      if (slug) {
+        if (!SLUG_RE.test(slug) || RESERVED.has(slug)) return res.status(400).json({ error: 'invalid_slug' });
+        if (!bySlug(slug)) return res.status(400).json({ error: 'entity_not_found' });
+        item.convertedSlug = slug;
+      }
+      item.convertedAt = new Date().toISOString();
+    }
     item.status = status;
     saveJoinRequests(list);
     return res.json(item);
@@ -939,6 +1129,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     const lang = LANGS.includes(b.lang) ? b.lang : 'ar';
     store.updateSettings({
       name,
+      tagline: clean(b.tagline, 160),
       address: clean(b.address, 200),
       whatsapp: clean(b.whatsapp, 30).replace(/[^\d+]/g, ''),
       currency: clean(b.currency, 12) || 'YER',
