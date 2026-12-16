@@ -9,12 +9,14 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY . .
 
-RUN mkdir -p /data && chown -R node:node /data /app
-USER node
+RUN apk add --no-cache su-exec \
+    && mkdir -p /data && chown -R node:node /data /app \
+    && chmod +x /app/entrypoint.sh
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/healthz || exit 1
 
+ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["node", "server.js"]
