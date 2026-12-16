@@ -422,7 +422,7 @@ function createUnifiedApp(o = {}) {
         : `<a class="slide-cta" href="${esc(slideHref(slide.target))}">${ctaLabel}</a>`;
       const img = slide.imageUrl && String(slide.imageUrl).startsWith('https://')
         ? `<img class="slide-img" src="${esc(slide.imageUrl)}" alt="" loading="lazy">` : '';
-      return `<div class="slide" data-slide aria-hidden="true"><span class="slide-badge">${esc(badge)}</span><b class="slide-title">${esc(slide.title || '')}</b><small class="slide-sub">${esc(slide.subtitle || '')}</small>${cta}${img}</div>`;
+      return `<div class="slide" data-slide aria-hidden="true"><span class="slide-text"><span class="slide-badge">${esc(badge)}</span><b class="slide-title">${esc(slide.title || '')}</b><small class="slide-sub">${esc(slide.subtitle || '')}</small></span>${cta}${img}</div>`;
     }
     function sliderUnitHtml(kind, label, slides) {
       if (!slides.length) return '';
@@ -527,12 +527,12 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 .slider-unit{position:relative;height:112px;border-radius:20px;overflow:hidden;margin:8px 0 0;background:var(--hajz-grad-text);color:#fff;box-shadow:0 10px 24px rgba(194,69,30,.18)}
 .slider-unit[data-slider="ads"]{height:96px}
 .slider-track{position:absolute;inset:0}
-.slide{position:absolute;inset:0;padding:20px 18px 24px;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.slide{position:absolute;inset:0;padding:10px 16px 20px;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s;pointer-events:none;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.slide-text{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 .slide.on{opacity:1;visibility:visible;pointer-events:auto}
-.slide-badge{align-self:flex-start;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:1px 10px;font-size:11px;font-weight:800;line-height:1.6;margin-bottom:4px}
-.slide-title{font-size:19px;font-weight:800;line-height:1.35}
-.slide-sub{font-size:13px;font-weight:600;opacity:.92;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.slide-cta{display:inline-flex;align-items:center;font:inherit;font-weight:800;font-size:13px;color:#C2451E;background:#fff;border:0;border-radius:999px;padding:5px 16px;min-height:36px;margin-top:6px;text-decoration:none;cursor:pointer}
+.slide-badge{align-self:flex-start;flex:0 0 auto;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:1px 10px;font-size:11px;font-weight:800;line-height:1.6;margin-bottom:4px}
+.slide-title{font-size:17px;font-weight:800;line-height:1.3}
+.slide-sub{display:block;font-size:12.5px;font-weight:600;opacity:.92;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.slide-cta{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font:inherit;font-weight:800;font-size:13px;color:#C2451E;background:#fff;border:0;border-radius:999px;padding:5px 16px;min-height:36px;text-decoration:none;cursor:pointer}
 .slide-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;pointer-events:none}
 .slider-dots{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
 .slider-dot{width:9px;height:9px;border-radius:999px;border:0;background:rgba(255,255,255,.55);cursor:pointer;padding:0;min-width:9px;min-height:9px}

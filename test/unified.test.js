@@ -679,6 +679,7 @@ test('home IA + two sliders: unified list, result bar, stats, promo/ads units, c
     assert.ok(home.text.includes('setInterval(() => go(idx + 1), 5000)'), 'auto-rotate every 5s');
     assert.ok(home.text.includes('reduceMotion || slides.length < 2'), 'reduced-motion / single slide disables auto-rotate');
     assert.ok(home.text.includes('.slider-unit[data-slider="ads"]{height:96px}'), 'ads unit compact height');
+    assert.ok(home.text.includes('class="slide-text"') && home.text.includes('.slide-sub{display:block'), 'slide text block keeps subtitle visible at compact heights');
     assert.ok(home.text.includes('.slider-unit{position:relative;height:112px'), 'promo unit compact height');
 
     // --- Central slides API: auth + CRUD in this temp DATA_DIR only ---
