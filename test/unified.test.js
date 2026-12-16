@@ -175,7 +175,19 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.ok(home.text.includes('sec-pill'), 'section title pill');
   assert.ok(home.text.includes('id="cat-index"'), 'categories index present for the categories tab');
   assert.ok(home.text.includes('data-cat-go="clinics"'), 'categories index button for clinics');
-  assert.ok(home.text.includes('class="cat-item"'), 'categories index item');
+  assert.ok(home.text.includes('class="cat-tile"'), 'modern category tiles replace tall rows');
+  assert.ok(home.text.includes('data-cat-tile="clinics"'), 'category tile for clinics');
+  assert.ok(home.text.includes('cat-ic'), 'category tile icon area');
+  assert.ok(home.text.includes('قص شعر · تهذيب ذقن'), 'salons tile hint from real services');
+  assert.ok(home.text.includes('معاينة · تنظيف وتلميع'), 'clinics tile hint from real services');
+  assert.ok(home.text.includes('جهتان'), 'two-entity count label');
+  assert.ok(home.text.includes('جهة واحدة'), 'one-entity count label');
+  assert.ok(home.text.includes('cat-chev'), 'tile chevron affordance');
+  assert.ok(home.text.includes('data-cat-pick'), 'selected tile marker');
+  assert.ok(home.text.includes("querySelector('[data-cat-pick]')"), 'tile selection syncs with chip filter');
+  assert.ok(home.text.includes("tile.setAttribute('aria-pressed'"), 'tile pressed state syncs');
+  assert.ok(!home.text.includes('cat-dot'), 'old meaningless dot removed');
+  assert.ok(!home.text.includes('cat-item'), 'old tall category rows removed');
   assert.ok(home.text.includes('data-filter="all" aria-pressed="true"'), 'default chip pressed');
   assert.ok(home.text.includes('data-filter="clinics" aria-pressed="false"'), 'inactive chip not pressed');
   assert.ok(home.text.includes('scroll-margin-top:238px'), 'section headings clear the sticky topbar and filters');
@@ -206,8 +218,8 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.equal(admin.status, 200);
   assert.ok(!admin.text.includes('bottom-nav'));
   assert.ok(!admin.text.includes('data-tab="bookings"'));
-  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count') && !page.text.includes('cat-index') && !page.text.includes('id="topbar"'), 'entity page has no directory dock pieces');
-  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search') && !admin.text.includes('cat-index') && !admin.text.includes('id="topbar"'), 'admin panel has no directory dock pieces');
+  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count') && !page.text.includes('cat-index') && !page.text.includes('id="topbar"') && !page.text.includes('cat-tile'), 'entity page has no directory dock pieces');
+  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search') && !admin.text.includes('cat-index') && !admin.text.includes('id="topbar"') && !admin.text.includes('cat-tile'), 'admin panel has no directory dock pieces');
 });
 
 test('entities are isolated: bookings, slots, admin lists and passwords', async () => {

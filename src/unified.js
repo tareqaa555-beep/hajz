@@ -27,10 +27,10 @@ const RESERVED = new Set(['admin', 'e', 'api', 'b', 'hub', 'uploads', 'www', 'ap
 const CITY_TYPES = ['barber', 'salon', 'clinic', 'coach', 'other'];
 const TYPE_LABELS = { barber: 'حلاق', salon: 'صالون تجميل', clinic: 'عيادة', coach: 'مدرب / كوتش', other: 'خدمات أخرى' };
 const SECTIONS = [
-  { key: 'salons', title: 'الصالونات', types: ['barber', 'salon'] },
-  { key: 'clinics', title: 'العيادات', types: ['clinic'] },
-  { key: 'training', title: 'مراكز التدريب', types: ['coach'] },
-  { key: 'other', title: 'خدمات أخرى', types: ['other'] },
+  { key: 'salons', title: 'الصالونات', types: ['barber', 'salon'], hint: 'قص شعر · تهذيب ذقن', icon: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.2 7.8 20 19M8.2 16.2 20 5"/>' },
+  { key: 'clinics', title: 'العيادات', types: ['clinic'], hint: 'معاينة · تنظيف وتلميع', icon: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>' },
+  { key: 'training', title: 'مراكز التدريب', types: ['coach'], hint: 'جلسة تعارف · تدريب شخصي', icon: '<path d="M7 7v10M17 7v10M4 10v4M20 10v4M7 12h10"/>' },
+  { key: 'other', title: 'خدمات أخرى', types: ['other'], hint: 'استشارة · جلسة كاملة', icon: '<path d="M4 8h2.6l1.8-2.4h7.2L17.4 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/>' },
 ];
 const CENTRAL_COOKIE = 'hajz_central_session';
 const CENTRAL_DAYS = 30;
@@ -39,6 +39,7 @@ const clean = (v, max = 200) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const initials = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
 const sectionFor = (type) => SECTIONS.find((s) => s.types.includes(type)) || SECTIONS[SECTIONS.length - 1];
+const countLabel = (n) => (n === 0 ? '0 جهة' : n === 1 ? 'جهة واحدة' : n === 2 ? 'جهتان' : n + ' جهات');
 
 function readJson(file) {
   try {
@@ -280,7 +281,7 @@ function createUnifiedApp(o = {}) {
 .chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:10px 6px 4px;scroll-padding-inline:6px;scroll-snap-type:x proximity;mask-image:linear-gradient(to left,#000 88%,transparent);-webkit-mask-image:linear-gradient(to left,#000 88%,transparent);scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
 .chip{scroll-snap-align:start;font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:8px 18px;cursor:pointer;min-height:44px;flex:0 0 auto;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .chip.on{background:#C2451E;border-color:#C2451E;color:#fff}
-.dir-section{scroll-margin-top:238px}.cat-index{margin:14px 0 4px;scroll-margin-top:238px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21}.cat-list{display:grid;gap:8px}@media(min-width:640px){.cat-list{grid-template-columns:1fr 1fr}}.cat-item{width:100%;font:inherit;font-weight:800;text-align:start;display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #f0e2d3;border-radius:18px;padding:13px 16px;min-height:52px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease}.cat-item:active{transform:scale(.99)}.cat-dot{width:10px;height:10px;border-radius:50%;background:#C2451E;flex:0 0 auto}.cat-count{margin-inline-start:auto;background:#fff1e5;color:#C2451E;border-radius:999px;min-width:28px;text-align:center;padding:2px 9px;font-size:13px;font-weight:800}.dir-section h2{margin:30px 0 12px;font-size:20px}.sec-pill{display:inline-flex;align-items:center;gap:9px;background:#C2451E;color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
+.dir-section{scroll-margin-top:238px}.cat-index{margin:14px 0 4px;scroll-margin-top:238px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21}.cat-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat-tile{position:relative;font:inherit;text-align:start;display:flex;flex-direction:column;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px 14px 26px;min-height:134px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}.cat-tile:active{transform:scale(.98)}.cat-tile.on{border-color:#C2451E;background:#fff5ee;box-shadow:0 10px 24px rgba(194,69,30,.16)}.cat-ic{width:46px;height:46px;border-radius:14px;background:#fff1e5;color:#C2451E;display:grid;place-items:center;margin-bottom:8px}.cat-ic svg{width:24px;height:24px}.cat-tile.on .cat-ic{background:#C2451E;color:#fff}.cat-name{font-size:16.5px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-count{color:#C2451E;font-size:12.5px;font-weight:800;margin-top:1px}.cat-hint{color:#8a7768;font-size:12.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-chev{position:absolute;inset-inline-end:12px;bottom:9px;font-size:20px;line-height:1;color:#C2451E;font-weight:800}.cat-pick{position:absolute;top:10px;inset-inline-end:10px;background:#C2451E;color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;line-height:1.4}.cat-pick[hidden]{display:none}@media(max-width:359px){.cat-list{grid-template-columns:1fr}}.dir-section h2{margin:30px 0 12px;font-size:20px}.sec-pill{display:inline-flex;align-items:center;gap:9px;background:#C2451E;color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
 .cards{display:grid;gap:10px}
 @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
 .card{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px;color:inherit;box-shadow:0 6px 20px rgba(90,45,20,.06);transition:transform .15s ease,box-shadow .15s ease}
@@ -310,7 +311,7 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 .bottom-nav button{font:inherit;font-size:12px;font-weight:800;color:#7a6a61;background:transparent;border:0;border-radius:20px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;white-space:nowrap;transition:background .15s ease,color .15s ease}
 .bottom-nav button svg{width:23px;height:23px}
 .bottom-nav button.on{color:#fff;background:#C2451E;box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
-.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-item:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-item{transition:none!important}.card:active,.cat-item:active{transform:none!important}}
+.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-tile:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-tile{transition:none!important}.card:active,.cat-tile:active{transform:none!important}}
 </style>
 </head>
 <body><div class="wrap">
@@ -325,7 +326,7 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 </div>
 <div class="cat-index" id="cat-index" hidden>
 <h2 class="cat-title">الأقسام</h2>
-<div class="cat-list">${bySection.map(({ sec, items }) => `<button type="button" class="cat-item" data-cat-go="${esc(sec.key)}"><span class="cat-dot" aria-hidden="true"></span><span>${esc(sec.title)}</span><span class="cat-count">${items.length}</span></button>`).join('')}</div>
+<div class="cat-list">${bySection.map(({ sec, items }) => `<button type="button" class="cat-tile" data-cat-go="${esc(sec.key)}" data-cat-tile="${esc(sec.key)}" aria-pressed="false" aria-label="${esc(sec.title)}، ${esc(countLabel(items.length))}"><span class="cat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${sec.icon}</svg></span><span class="cat-pick" data-cat-pick hidden>مختار</span><span class="cat-name">${esc(sec.title)}</span><span class="cat-count">${esc(countLabel(items.length))}</span><span class="cat-hint">${esc(sec.hint)}</span><span class="cat-chev" aria-hidden="true">‹</span></button>`).join('')}</div>
 </div>
 ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</p>'}
 <div class="empty" id="no-results" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>ما ظهرت أي جهة مطابقة لبحثك<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
@@ -359,6 +360,7 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
 (() => {
   const q = document.getElementById('q');
   const chips = [...document.querySelectorAll('[data-filter]')];
+  const catTiles = [...document.querySelectorAll('[data-cat-go]')];
   const tabs = [...document.querySelectorAll('[data-tab]')];
   const homeView = document.getElementById('view-home');
   const favoritesView = document.getElementById('view-favorites');
@@ -432,6 +434,13 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
       const on = chip.dataset.filter === cat;
       chip.classList.toggle('on', on);
       chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    catTiles.forEach((tile) => {
+      const on = tile.dataset.catGo === cat;
+      tile.classList.toggle('on', on);
+      tile.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const pick = tile.querySelector('[data-cat-pick]');
+      if (pick) pick.hidden = !on;
     });
     apply();
     if (options && options.scroll && next !== 'all') scrollToSection(next);
