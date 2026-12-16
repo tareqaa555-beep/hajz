@@ -159,6 +159,20 @@ test('directory bottom navigation, sections, device favorites and device booking
   for (const label of ['الرئيسية', 'الأقسام', 'المفضلة', 'حجوزاتي']) assert.ok(home.text.includes(`<span>${label}</span>`), label);
   assert.ok(home.text.includes('class="bottom-nav"'));
   assert.ok(home.text.includes('id="filters"'));
+  // Sticky bar is topbar + search ONLY; chips/city/share/install scroll away in .controls.
+  const filtersIdx = home.text.indexOf('id="filters"');
+  const controlsIdx = home.text.indexOf('class="controls"');
+  const catIdxIdx = home.text.indexOf('id="cat-index"');
+  assert.ok(filtersIdx > -1 && controlsIdx > filtersIdx && catIdxIdx > controlsIdx, 'filters then controls then cat-index order');
+  const stickySeg = home.text.slice(filtersIdx, controlsIdx);
+  const controlsSeg = home.text.slice(controlsIdx, catIdxIdx);
+  assert.ok(stickySeg.includes('class="search"'), 'sticky segment keeps the search');
+  for (const piece of ['data-filter=', 'data-city-filter', 'data-open-now', 'data-share-directory', 'id="install-hajz"']) {
+    assert.ok(!stickySeg.includes(piece), 'sticky segment excludes ' + piece);
+    assert.ok(controlsSeg.includes(piece), 'scrolling controls include ' + piece);
+  }
+  assert.ok(home.text.includes('.controls{margin:'), 'controls card styling present');
+  assert.ok(!home.text.includes('.controls{position:sticky'), 'controls are not sticky');
   assert.ok(home.text.includes('id="view-favorites"'));
   assert.ok(home.text.includes('id="view-bookings"'));
   assert.ok(home.text.includes('hajz:favorite-entities'));
@@ -190,13 +204,16 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.ok(!home.text.includes('cat-item'), 'old tall category rows removed');
   assert.ok(home.text.includes('data-filter="all" aria-pressed="true"'), 'default chip pressed');
   assert.ok(home.text.includes('data-filter="clinics" aria-pressed="false"'), 'inactive chip not pressed');
-  assert.ok(home.text.includes('scroll-margin-top:238px'), 'section headings clear the sticky topbar and filters');
+  assert.ok(home.text.includes('scroll-margin-top:170px'), 'section headings clear the slim sticky topbar+search');
+  assert.ok(!home.text.includes('scroll-margin-top:238px'), 'old oversized scroll margin removed');
   assert.ok(home.text.includes('class="topbar" id="topbar"'), 'compact sticky top bar replaces the hero');
   assert.ok(home.text.includes('brand-logo'), 'small brand logo in the top bar');
   assert.ok(home.text.includes('brand-name'), 'brand name beside the logo');
   assert.ok(home.text.includes('topbar{position:sticky'), 'top bar sticks');
   assert.ok(home.text.includes("addEventListener('scroll'"), 'top bar subtitle shrinks on scroll');
-  assert.ok(home.text.includes('scroll-snap-type:x proximity'), 'chips snap while scrolling');
+  assert.ok(!home.text.includes('scroll-snap-type:x proximity'), 'no scroll snap cuts the first chip');
+  assert.ok(home.text.includes('padding-inline:12px'), 'chip rows pad both inline sides so the first chip is fully visible');
+  assert.ok(home.text.includes('scroll-padding-inline:12px'), 'chip scroll padding matches inline padding');
   assert.ok(home.text.includes('mask-image:linear-gradient(to left'), 'soft fade hints more chips');
   assert.ok(!home.text.includes('<h1>حجز</h1>'), 'no giant centered hero heading');
   assert.ok(home.text.includes("querySelectorAll('[data-cat-go]')"), 'categories index wired to chip filter');
@@ -449,6 +466,7 @@ test('all-at-once additions: convert request, new counter, city/open filters, sh
     assert.ok(home.text.includes('data-city="صنعاء"'), 'card carries its city');
     assert.ok(home.text.includes('data-open-now'), 'open-now toggle present');
     assert.ok(home.text.includes('>مفتوح ذلحين</button>'), 'open-now label');
+    assert.ok(home.text.includes('.city-chips{padding-top:6px;flex-wrap:wrap'), 'city/open row wraps so كل المدن is never clipped');
     assert.ok(home.text.includes('data-open="true"'), 'salon is open at 10:30 Monday per its own hours');
     assert.ok(home.text.includes('card.dataset.city'), 'city filter wired in directory script');
     assert.ok(home.text.includes('card.dataset.open'), 'open-now filter wired in directory script');
