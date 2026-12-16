@@ -278,10 +278,10 @@ header{text-align:center;padding:24px 0 8px}header img{width:64px;height:64px}
 h1{margin:8px 0 4px;font-size:30px;color:#C2451E}.sub{margin:0;color:#7a6a61}
 .filters{position:sticky;top:8px;z-index:40;margin:18px 0 6px;padding:10px;border-radius:24px;background:rgba(250,246,242,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(90,45,20,.08);scroll-margin-top:12px}
 .search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#8a7768;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(90,45,20,.05)}.clear-search{position:absolute;inset-inline-end:8px;width:40px;height:40px;border-radius:999px;border:0;background:#fff1e5;color:#8a4a2b;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
-.chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
+.chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:10px 6px 4px;scroll-padding-inline:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
 .chip{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:8px 18px;cursor:pointer;min-height:44px;flex:0 0 auto;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .chip.on{background:#C2451E;border-color:#C2451E;color:#fff}
-.dir-section h2{margin:30px 0 12px;font-size:20px}.sec-pill{display:inline-flex;align-items:center;gap:9px;background:#C2451E;color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
+.dir-section{scroll-margin-top:166px}.cat-index{margin:14px 0 4px;scroll-margin-top:166px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21}.cat-list{display:grid;gap:8px}@media(min-width:640px){.cat-list{grid-template-columns:1fr 1fr}}.cat-item{width:100%;font:inherit;font-weight:800;text-align:start;display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #f0e2d3;border-radius:18px;padding:13px 16px;min-height:52px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease}.cat-item:active{transform:scale(.99)}.cat-dot{width:10px;height:10px;border-radius:50%;background:#C2451E;flex:0 0 auto}.cat-count{margin-inline-start:auto;background:#fff1e5;color:#C2451E;border-radius:999px;min-width:28px;text-align:center;padding:2px 9px;font-size:13px;font-weight:800}.dir-section h2{margin:30px 0 12px;font-size:20px}.sec-pill{display:inline-flex;align-items:center;gap:9px;background:#C2451E;color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
 .cards{display:grid;gap:10px}
 @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
 .card{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px;color:inherit;box-shadow:0 6px 20px rgba(90,45,20,.06);transition:transform .15s ease,box-shadow .15s ease}
@@ -311,7 +311,7 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 .bottom-nav button{font:inherit;font-size:12px;font-weight:800;color:#7a6a61;background:transparent;border:0;border-radius:20px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;white-space:nowrap;transition:background .15s ease,color .15s ease}
 .bottom-nav button svg{width:23px;height:23px}
 .bottom-nav button.on{color:#fff;background:#C2451E;box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
-.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn{transition:none!important}.card:active{transform:none!important}}
+.bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-item:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-item{transition:none!important}.card:active,.cat-item:active{transform:none!important}}
 </style>
 </head>
 <body><div class="wrap">
@@ -323,7 +323,11 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 <main id="view-home">
 <div class="filters" id="filters">
 <div class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على صالون، عيادة، مركز تدريب..." aria-label="بحث"><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
-<div class="chips">${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}">${esc(c.title)}</button>`).join('')}</div>
+<div class="chips">${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(c.title)}</button>`).join('')}</div>
+</div>
+<div class="cat-index" id="cat-index" hidden>
+<h2 class="cat-title">الأقسام</h2>
+<div class="cat-list">${bySection.map(({ sec, items }) => `<button type="button" class="cat-item" data-cat-go="${esc(sec.key)}"><span class="cat-dot" aria-hidden="true"></span><span>${esc(sec.title)}</span><span class="cat-count">${items.length}</span></button>`).join('')}</div>
 </div>
 ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</p>'}
 <div class="empty" id="no-results" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>ما ظهرت أي جهة مطابقة لبحثك<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
@@ -369,6 +373,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   const bookingUrl = document.getElementById('booking-url');
   const bookingError = document.getElementById('booking-error');
   const clearSearch = document.getElementById('clear-search');
+  const catIndex = document.getElementById('cat-index');
+  const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const favCount = document.getElementById('fav-count');
   const FAV_KEY = 'hajz:favorite-entities';
   const BOOK_KEY = 'hajz:my-bookings';
@@ -403,12 +409,28 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
     });
     document.getElementById('no-results').hidden = anyVisible;
     if (clearSearch) clearSearch.hidden = !needle;
+    updateCatIndex();
   }
 
-  function setChip(next) {
+  function updateCatIndex() {
+    if (!catIndex) return;
+    catIndex.hidden = !(tab === 'categories' && !q.value.trim());
+  }
+
+  function scrollToSection(key) {
+    const sec = homeView.querySelector('.dir-section[data-section="' + key + '"]');
+    if (sec && !sec.hidden) sec.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function setChip(next, options) {
     cat = next;
-    chips.forEach((chip) => chip.classList.toggle('on', chip.dataset.filter === cat));
+    chips.forEach((chip) => {
+      const on = chip.dataset.filter === cat;
+      chip.classList.toggle('on', on);
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     apply();
+    if (options && options.scroll && next !== 'all') scrollToSection(next);
   }
 
   function refreshFavoriteButtons() {
@@ -483,14 +505,15 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
     favoritesView.hidden = !isFavorites;
     bookingsView.hidden = !isBookings;
     homeView.hidden = isFavorites || isBookings;
+    updateCatIndex();
     if (isFavorites) renderFavorites();
     if (isBookings) renderBookings();
     if (!opts.keepScroll) {
       if (tab === 'categories') {
-        document.getElementById('filters').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        if (q) q.focus({ preventScroll: true });
+        const target = catIndex || document.getElementById('filters');
+        if (target) target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
       }
     }
   }
@@ -504,7 +527,8 @@ ${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</
   q.addEventListener('input', apply);
   if (clearSearch) clearSearch.addEventListener('click', () => { q.value = ''; apply(); q.focus(); });
   document.querySelectorAll('[data-empty-home]').forEach((btn) => btn.addEventListener('click', () => resetHome('home')));
-  chips.forEach((chip) => chip.addEventListener('click', () => setChip(chip.dataset.filter)));
+  chips.forEach((chip) => chip.addEventListener('click', () => setChip(chip.dataset.filter, { scroll: true })));
+  document.querySelectorAll('[data-cat-go]').forEach((btn) => btn.addEventListener('click', () => setChip(btn.dataset.catGo, { scroll: true })));
 
   tabs.forEach((btn) => btn.addEventListener('click', () => {
     const next = btn.dataset.tab;

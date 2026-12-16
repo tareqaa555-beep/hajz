@@ -173,6 +173,14 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.ok(home.text.includes('دوّر على صالون، عيادة، مركز تدريب...'), 'Yemeni search placeholder');
   assert.ok(home.text.includes('id="fav-count"'), 'favorites count badge');
   assert.ok(home.text.includes('sec-pill'), 'section title pill');
+  assert.ok(home.text.includes('id="cat-index"'), 'categories index present for the categories tab');
+  assert.ok(home.text.includes('data-cat-go="clinics"'), 'categories index button for clinics');
+  assert.ok(home.text.includes('class="cat-item"'), 'categories index item');
+  assert.ok(home.text.includes('data-filter="all" aria-pressed="true"'), 'default chip pressed');
+  assert.ok(home.text.includes('data-filter="clinics" aria-pressed="false"'), 'inactive chip not pressed');
+  assert.ok(home.text.includes('scroll-margin-top:166px'), 'section headings clear the sticky filters');
+  assert.ok(home.text.includes("querySelectorAll('[data-cat-go]')"), 'categories index wired to chip filter');
+  assert.ok(home.text.includes('scrollToSection'), 'section selection scrolls to its heading');
   assert.ok(home.text.includes('status-badge'));
   assert.ok(home.text.includes('svc-chip'));
   assert.ok(home.text.includes('شوف الخدمات واحجز'));
@@ -190,8 +198,8 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.equal(admin.status, 200);
   assert.ok(!admin.text.includes('bottom-nav'));
   assert.ok(!admin.text.includes('data-tab="bookings"'));
-  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count'), 'entity page has no directory dock pieces');
-  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search'), 'admin panel has no directory dock pieces');
+  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count') && !page.text.includes('cat-index'), 'entity page has no directory dock pieces');
+  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search') && !admin.text.includes('cat-index'), 'admin panel has no directory dock pieces');
 });
 
 test('entities are isolated: bookings, slots, admin lists and passwords', async () => {
