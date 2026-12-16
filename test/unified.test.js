@@ -106,15 +106,18 @@ after(async () => {
 test('legacy salon migrates once and the directory groups entities into sections', async () => {
   const home = await call('GET', '/');
   assert.equal(home.status, 200);
-  const order = ['الصالونات', 'العيادات', 'مراكز التدريب', 'خدمات أخرى'].map((h) => home.text.indexOf(`sec-pill">${h}`));
-  assert.ok(order.every((i) => i >= 0), 'all four section headings visible');
-  assert.ok(order[0] < order[1] && order[1] < order[2] && order[2] < order[3], 'sections in fixed order');
-  const at = (s) => home.text.indexOf(s);
-  assert.ok(at('صالون عبود') > order[0] && at('صالون عبود') < order[1], 'real salon under salons');
-  assert.ok(at('صالون تجريبي للعناية') > order[0] && at('صالون تجريبي للعناية') < order[1], 'demo salon under salons');
-  assert.ok(at('عيادة أسنان تجريبية') > order[1] && at('عيادة أسنان تجريبية') < order[2], 'demo clinic under clinics');
-  assert.ok(at('مركز تدريب تجريبي') > order[2] && at('مركز التدريب تجريبي') < order[3], 'demo training center under training');
-  assert.ok(at('استوديو تصوير تجريبي') > order[3], 'demo other entity under other services');
+  // Home is discovery only: ONE unified list, every active entity exactly once.
+  assert.ok(home.text.includes('كل الجهات'), 'unified list heading');
+  assert.ok(home.text.includes('id="unified-cards"'), 'unified list container');
+  for (const slug of ['salon-abood', 'salon-tajribi', 'clinic-tajribi', 'training-tajribi', 'other-tajribi']) {
+    assert.equal((home.text.match(new RegExp(`data-slug="${slug}"`, 'g')) || []).length, 1, `entity ${slug} appears exactly once on home`);
+  }
+  for (const name of ['صالون عبود', 'صالون تجريبي للعناية', 'عيادة أسنان تجريبية', 'مركز تدريب تجريبي', 'استوديو تصوير تجريبي']) {
+    assert.ok(home.text.includes(name), `home lists ${name}`);
+  }
+  assert.ok(!home.text.includes('class="dir-section"'), 'no grouped section lists on home');
+  assert.ok(!home.text.includes('sec-pill">الصالونات'), 'no per-section headings on home');
+  assert.ok(home.text.indexOf('data-slug="salon-abood"') > home.text.indexOf('id="unified-cards"'), 'cards live inside the unified list');
   assert.match(home.text, /مغلق ذلحين/);
 
   const store = entityStore('salon-abood');
@@ -167,10 +170,26 @@ test('directory bottom navigation, sections, device favorites and device booking
   const stickySeg = home.text.slice(filtersIdx, controlsIdx);
   const controlsSeg = home.text.slice(controlsIdx, catIdxIdx);
   assert.ok(stickySeg.includes('class="search"'), 'sticky segment keeps the search');
-  for (const piece of ['data-filter=', 'data-city-filter', 'data-open-now', 'data-share-directory', 'id="install-hajz"']) {
+  for (const piece of ['data-filter=', 'data-city-filter', 'data-open-now']) {
     assert.ok(!stickySeg.includes(piece), 'sticky segment excludes ' + piece);
-    assert.ok(controlsSeg.includes(piece), 'scrolling controls include ' + piece);
+    assert.ok(controlsSeg.includes(piece), 'single scrolling chips row includes ' + piece);
   }
+  for (const piece of ['data-share-directory', 'id="install-hajz"']) {
+    assert.ok(!controlsSeg.includes(piece), 'big share/install pills demoted out of controls: ' + piece);
+    assert.ok(home.text.includes(piece), 'demoted share/install still present: ' + piece);
+  }
+  assert.ok(!stickySeg.includes('id="install-hajz"'), 'sticky segment excludes the install button');
+  assert.ok(home.text.includes('class="chips main-chips"'), 'one combined chips row (categories + city + open)');
+  assert.ok(home.text.includes('id="unified-cards"'), 'unified once-only list container');
+  assert.ok(home.text.includes('id="result-bar"'), 'filter result bar present');
+  assert.ok(home.text.includes('data-shown-count'), 'result bar shown count');
+  assert.ok(home.text.includes('data-show-all'), 'show-all reset in result bar');
+  assert.ok(home.text.includes('كل الجهات'), 'unified list heading');
+  assert.ok(home.text.includes('class="stats-strip"'), 'compact stats strip');
+  assert.ok(home.text.includes('data-slider="promo"'), 'promo slider unit (kind promo)');
+  assert.ok(home.text.includes('data-slider="ads"'), 'ads slider unit (kind ad)');
+  assert.ok(home.text.includes('data-home-only'), 'home-only blocks marked so the sections view is tiles only');
+  assert.ok(!home.text.includes('scrollToSection'), 'old grouped-section scroll helper removed');
   assert.ok(home.text.includes('.controls{margin:'), 'controls card styling present');
   assert.ok(!home.text.includes('.controls{position:sticky'), 'controls are not sticky');
   assert.ok(home.text.includes('id="view-favorites"'));
@@ -217,7 +236,8 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.ok(home.text.includes('mask-image:linear-gradient(to left'), 'soft fade hints more chips');
   assert.ok(!home.text.includes('<h1>حجز</h1>'), 'no giant centered hero heading');
   assert.ok(home.text.includes("querySelectorAll('[data-cat-go]')"), 'categories index wired to chip filter');
-  assert.ok(home.text.includes('scrollToSection'), 'section selection scrolls to its heading');
+  assert.ok(home.text.includes('scrollToUnifiedList'), 'tile/chip selection scrolls to the unified list');
+  assert.ok(!home.text.includes('function scrollToSection'), 'old grouped-section scroll helper removed');
   assert.ok(home.text.includes('status-badge'));
   assert.ok(home.text.includes('svc-chip'));
   assert.ok(home.text.includes('شوف الخدمات واحجز'));
@@ -235,8 +255,8 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.equal(admin.status, 200);
   assert.ok(!admin.text.includes('bottom-nav'));
   assert.ok(!admin.text.includes('data-tab="bookings"'));
-  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count') && !page.text.includes('cat-index') && !page.text.includes('id="topbar"') && !page.text.includes('cat-tile'), 'entity page has no directory dock pieces');
-  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search') && !admin.text.includes('cat-index') && !admin.text.includes('id="topbar"') && !admin.text.includes('cat-tile'), 'admin panel has no directory dock pieces');
+  assert.ok(!page.text.includes('sec-pill') && !page.text.includes('fav-count') && !page.text.includes('cat-index') && !page.text.includes('id="topbar"') && !page.text.includes('cat-tile') && !page.text.includes('data-slider') && !page.text.includes('stats-strip') && !page.text.includes('result-bar') && !page.text.includes('unified-cards'), 'entity page has no directory dock pieces');
+  assert.ok(!admin.text.includes('sec-pill') && !admin.text.includes('clear-search') && !admin.text.includes('cat-index') && !admin.text.includes('id="topbar"') && !admin.text.includes('cat-tile') && !admin.text.includes('data-slider') && !admin.text.includes('stats-strip') && !admin.text.includes('result-bar'), 'admin panel has no directory dock pieces');
 });
 
 test('entities are isolated: bookings, slots, admin lists and passwords', async () => {
@@ -310,7 +330,8 @@ test('central owner panel: login, suspend hides entity, create and delete', asyn
 
   const home = await call('GET', '/');
   assert.ok(!home.text.includes('استوديو تصوير تجريبي'), 'suspended entity hidden from the directory');
-  assert.equal((home.text.match(/خدمات أخرى/g) || []).length, 1, 'empty section hidden; only the filter chip remains');
+  assert.ok(!home.text.includes('data-cat-tile="other"'), 'empty category tile hidden when its only entity is suspended');
+  assert.ok(home.text.includes('data-filter="other"'), 'filter chip for the empty category remains');
   const gone = await call('GET', '/e/other-tajribi');
   assert.equal(gone.status, 503);
   assert.ok(gone.text.includes('غير متاحة ذلحين'));
@@ -352,7 +373,7 @@ test('join requests: public form, validation, central-only list, centered two-to
 
   const home = await call('GET', '/');
   assert.equal(home.status, 200);
-  assert.ok(home.text.includes('عندك جهة وتبغى تنضم لحجز؟'), 'directory join entry heading');
+  assert.ok(home.text.includes('عندك جهة وتحب تنضم لحجز؟'), 'directory join entry heading');
   assert.ok(home.text.includes('class="join-btn" href="/join"'), 'directory join entry links to /join');
   // Centered sections (directory layer only).
   assert.ok(home.text.includes('.cat-tile{position:relative;font:inherit;text-align:center;align-items:center;'), 'category tiles centered');
@@ -410,7 +431,7 @@ test('join requests: public form, validation, central-only list, centered two-to
   const page = await call('GET', '/e/salon-abood');
   assert.equal(page.status, 200);
   assert.ok(!page.text.includes(evilName) && !page.text.includes('967777000111'), 'request data never appears on entity page');
-  assert.ok(!page.text.includes('hajz-grad') && !page.text.includes('name="businessName"') && !page.text.includes('عندك جهة وتبغى تنضم'), 'entity page has no join or gradient pieces');
+  assert.ok(!page.text.includes('hajz-grad') && !page.text.includes('name="businessName"') && !page.text.includes('عندك جهة وتحب تنضم'), 'entity page has no join or gradient pieces');
   const admin = await call('GET', '/e/salon-abood/admin');
   assert.equal(admin.status, 200);
   assert.ok(!admin.text.includes('hajz-grad') && !admin.text.includes('name="businessName"') && !admin.text.includes('join-request'), 'shop admin has no join or gradient pieces');
@@ -466,7 +487,10 @@ test('all-at-once additions: convert request, new counter, city/open filters, sh
     assert.ok(home.text.includes('data-city="صنعاء"'), 'card carries its city');
     assert.ok(home.text.includes('data-open-now'), 'open-now toggle present');
     assert.ok(home.text.includes('>مفتوح ذلحين</button>'), 'open-now label');
-    assert.ok(home.text.includes('.city-chips{padding-top:6px;flex-wrap:wrap'), 'city/open row wraps so كل المدن is never clipped');
+    assert.ok(home.text.includes('class="chips main-chips"'), 'city/open chips merged into the single chips row');
+    const mainChipsSeg = home.text.slice(home.text.indexOf('class="chips main-chips"'), home.text.indexOf('id="cat-index"'));
+    assert.ok(mainChipsSeg.includes('data-city-filter="صنعاء"') && mainChipsSeg.includes('data-open-now') && mainChipsSeg.includes('data-filter="clinics"'), 'categories + city + open-now share ONE row');
+    assert.ok(home.text.includes('.chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:10px 12px 4px;padding-inline:12px'), 'single row scrolls horizontally with 12px inline padding so the first chip is never clipped');
     assert.ok(home.text.includes('data-open="true"'), 'salon is open at 10:30 Monday per its own hours');
     assert.ok(home.text.includes('card.dataset.city'), 'city filter wired in directory script');
     assert.ok(home.text.includes('card.dataset.open'), 'open-now filter wired in directory script');
@@ -585,6 +609,152 @@ test('all-at-once additions: convert request, new counter, city/open filters, sh
     assert.equal(removedRequest.status, 200);
     assert.ok(!readRequests().some((r) => r.id === item.id), 'test request cleaned out of temp storage');
   } finally {
+    clock.minutes = 8 * 60;
+  }
+});
+
+test('home IA + two sliders: unified list, result bar, stats, promo/ads units, central slides CRUD', async () => {
+  const seg = (text, from, to) => { const a = text.indexOf(from); return text.slice(a, text.indexOf(to, a)); };
+  clock.minutes = 8 * 60; // Monday 08:00 — every default-hours entity is closed
+  const entsNow = await call('GET', '/api/central/entities', undefined, { cookie: centralCookie });
+  const otherNow = entsNow.json.entities.find((e) => e.slug === 'other-tajribi');
+  const reactivated = await call('PUT', `/api/central/entities/${otherNow.id}`, { status: 'active' }, { cookie: centralCookie });
+  assert.equal(reactivated.status, 200, 'other-tajribi reactivated in temp data for the 5-entity asserts');
+  const clinicStore = entityStore('clinic-tajribi');
+  const savedHours = JSON.parse(JSON.stringify(clinicStore.settings.hours));
+  const openHours = JSON.parse(JSON.stringify(clinicStore.settings.hours));
+  openHours[1] = { open: true, from: '00:00', to: '23:59' }; // Monday only
+  clinicStore.updateSettings({ hours: openHours });
+  try {
+    const home = await call('GET', '/');
+    assert.equal(home.status, 200);
+    // Unified list: each slug once; the only open entity (clinic) sorts first.
+    for (const slug of ['salon-abood', 'salon-tajribi', 'clinic-tajribi', 'training-tajribi', 'other-tajribi']) {
+      assert.equal((home.text.match(new RegExp(`data-slug="${slug}"`, 'g')) || []).length, 1, `${slug} exactly once on home`);
+    }
+    const idxClinic = home.text.indexOf('data-slug="clinic-tajribi"');
+    const idxSalon = home.text.indexOf('data-slug="salon-abood"');
+    assert.ok(idxClinic > -1 && idxSalon > -1 && idxClinic < idxSalon, 'open-now entity sorts before closed ones');
+    assert.ok(home.text.includes('data-open="true"'), 'clinic open at mocked Monday hours');
+    assert.ok(home.text.includes('تبدأ من 80'), 'salon card shows starting-from price');
+    assert.ok(home.text.includes('تبدأ من 300'), 'clinic card shows starting-from price');
+    assert.ok(!home.text.includes('class="dir-section"'), 'no grouped section lists on home');
+    // Stats: real active-only numbers at this mocked time.
+    assert.ok(home.text.includes('data-stat-total-value>5<'), 'stats total = 5 active entities');
+    assert.ok(home.text.includes('data-stat-cats-value>4<'), 'stats categories = 4');
+    assert.ok(home.text.includes('data-stat-open-value>1<'), 'stats open-now = 1 (clinic only, mocked)');
+    assert.ok(home.text.includes('data-stat-total') && home.text.includes('data-stat-cats') && home.text.includes('data-stat-open'), 'all three tappable stats present');
+    assert.ok(!home.text.includes('تبغى'), 'directory shows zero تبغى');
+    assert.ok(home.text.includes('اختر الجهة اللي تحب تحجز عندها'), 'topbar subtitle uses تحب');
+    assert.ok(home.text.includes('عندك جهة وتحب تنضم لحجز؟'), 'join CTA heading uses تحب');
+    const joinPageT = await call('GET', '/join');
+    assert.equal(joinPageT.status, 200);
+    assert.ok(!joinPageT.text.includes('تبغى'), 'join page shows zero تبغى');
+    const rootManT = await call('GET', '/manifest.webmanifest');
+    assert.ok(!rootManT.text.includes('تبغى') && rootManT.text.includes('تحب تحجز'), 'manifest description uses تحب');
+    // Result bar contract (JS wiring).
+    assert.ok(home.text.includes('id="result-bar"') && home.text.includes('data-show-all'), 'result bar + show-all present');
+    assert.ok(home.text.includes('String(shown)'), 'result bar count updates from shown cards');
+    // Sections view is navigation only.
+    assert.ok(home.text.includes('data-home-only'), 'home-only blocks hidden in sections view');
+    assert.ok(home.text.includes("setTab('home', { keepScroll: true })"), 'tile tap returns to home');
+    // Two DISTINCT slider units.
+    const promoSeg = seg(home.text, 'data-slider="promo"', 'data-slider="ads"');
+    const adsSeg = seg(home.text, 'data-slider="ads" data-home-only', 'id="cat-index"');
+    assert.ok((promoSeg.match(/data-slide[ >]/g) || []).length >= 3, 'promo unit seeds at least 3 own slides'); // eslint-disable-line
+    assert.ok(promoSeg.includes('من حجز'), 'promo badge');
+    assert.ok(promoSeg.includes('احجز موعدك من مكان واحد'), 'promo slide 1 title');
+    assert.ok(promoSeg.includes('ثبّت حجز على جوالك'), 'promo slide 2 (install) title');
+    assert.ok(promoSeg.includes('data-slide-install'), 'promo install CTA hook');
+    assert.ok(promoSeg.includes('عندك جهة؟ انضم لحجز'), 'promo slide 3 (join) title');
+    assert.ok(promoSeg.includes('href="/join"'), 'promo join slide links to /join');
+    assert.ok(!promoSeg.includes('إعلان تجريبي'), 'no ad slide leaks into the promo unit');
+    assert.ok(adsSeg.includes('إعلان تجريبي'), 'founding ad badge');
+    assert.ok(adsSeg.includes('عيادة أسنان تجريبية'), 'founding ad title');
+    assert.ok(adsSeg.includes('href="/e/clinic-tajribi"'), 'founding ad links to its entity page');
+    assert.ok(!adsSeg.includes('احجز موعدك من مكان واحد'), 'no promo slide leaks into the ads unit');
+    assert.ok(home.text.includes('data-slider-dots'), 'dots containers present');
+    assert.ok(home.text.includes('pointerenter'), 'pause on hover hook');
+    assert.ok(home.text.includes('touchstart'), 'pause on touch / swipe hook');
+    assert.ok(home.text.includes('setInterval(() => go(idx + 1), 5000)'), 'auto-rotate every 5s');
+    assert.ok(home.text.includes('reduceMotion || slides.length < 2'), 'reduced-motion / single slide disables auto-rotate');
+    assert.ok(home.text.includes('.slider-unit[data-slider="ads"]{height:96px}'), 'ads unit compact height');
+    assert.ok(home.text.includes('.slider-unit{position:relative;height:112px'), 'promo unit compact height');
+
+    // --- Central slides API: auth + CRUD in this temp DATA_DIR only ---
+    const unauth = await call('GET', '/api/central/slides');
+    assert.equal(unauth.status, 401, 'slides list requires owner login');
+    const list0 = await call('GET', '/api/central/slides', undefined, { cookie: centralCookie });
+    assert.equal(list0.status, 200);
+    const seeds = list0.json.slides;
+    assert.ok(seeds.some((x) => x.kind === 'promo') && seeds.some((x) => x.kind === 'ad'), 'seed slides persisted');
+    assert.ok(!JSON.stringify(seeds).includes('تبغى'), 'stored slide seeds show zero تبغى');
+    const founding = seeds.find((x) => x.id === 'ad-clinic-founding');
+    assert.ok(founding, 'founding ad seed exists');
+
+    const badExt = await call('POST', '/api/central/slides', { kind: 'ad', title: 'إعلان خارجي', subtitle: 'x', cta: 'شوف', target: 'https://evil.example/x' }, { cookie: centralCookie });
+    assert.equal(badExt.status, 400);
+    assert.equal(badExt.json.error, 'invalid_target');
+    const badJs = await call('POST', '/api/central/slides', { kind: 'promo', title: 'رابط خبيث', target: 'javascript:alert(1)' }, { cookie: centralCookie });
+    assert.equal(badJs.status, 400);
+    assert.equal(badJs.json.error, 'invalid_target');
+
+    const created = await call('POST', '/api/central/slides', { kind: 'promo', title: '<script>alert(1)</script> عرض', subtitle: 'تجريبي محلي', cta: 'شوف', target: '/join' }, { cookie: centralCookie });
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    const createdId = created.json.id;
+    const homeXss = await call('GET', '/');
+    const promoSeg2 = seg(homeXss.text, 'data-slider="promo"', 'data-slider="ads"');
+    assert.ok(promoSeg2.includes('&lt;script&gt;'), 'slide title escaped on public home');
+    assert.ok(!promoSeg2.includes('<script>alert(1)</script>'), 'no raw script injection from slide title');
+
+    const toggledOff = await call('PUT', `/api/central/slides/${createdId}`, { active: false }, { cookie: centralCookie });
+    assert.equal(toggledOff.status, 200);
+    assert.equal(toggledOff.json.active, false);
+    const homeOff = await call('GET', '/');
+    assert.ok(!seg(homeOff.text, 'data-slider="promo"', 'data-slider="ads"').includes('&lt;script&gt;'), 'deactivated promo slide hidden publicly');
+
+    // Deactivate the founding ad -> house fallback («أعلن هنا») takes the ads unit.
+    const off = await call('PUT', `/api/central/slides/${founding.id}`, { active: false }, { cookie: centralCookie });
+    assert.equal(off.status, 200);
+    const homeHouse = await call('GET', '/');
+    const adsHouse = seg(homeHouse.text, 'data-slider="ads" data-home-only', 'id="cat-index"');
+    assert.ok(adsHouse.includes('أعلن هنا'), 'house sales slide when no active ads');
+    assert.ok(adsHouse.includes('تحب تعلن عندنا'), 'house slide uses تحب phrasing');
+    assert.ok(!adsHouse.includes('تبغى'), 'house slide shows zero تبغى');
+    assert.ok(adsHouse.includes('من حجز'), 'house slide badge is own, not ad');
+    assert.ok(!adsHouse.includes('إعلان تجريبي'), 'founding ad hidden while deactivated');
+    const on = await call('PUT', `/api/central/slides/${founding.id}`, { active: true }, { cookie: centralCookie });
+    assert.equal(on.status, 200);
+    assert.equal(on.json.active, true);
+
+    const expired = await call('POST', '/api/central/slides', { kind: 'ad', title: 'إعلان منتهي تجريبي', target: 'clinic-tajribi', startDate: '2020-01-01', endDate: '2020-12-31' }, { cookie: centralCookie });
+    assert.equal(expired.status, 201, JSON.stringify(expired.json));
+    const homeExp = await call('GET', '/');
+    assert.ok(!seg(homeExp.text, 'data-slider="ads" data-home-only', 'id="cat-index"').includes('إعلان منتهي تجريبي'), 'expired ad auto-hidden');
+    const delExp = await call('DELETE', `/api/central/slides/${expired.json.id}`, {}, { cookie: centralCookie });
+    assert.equal(delExp.status, 200);
+    const delCreated = await call('DELETE', `/api/central/slides/${createdId}`, {}, { cookie: centralCookie });
+    assert.equal(delCreated.status, 200);
+    const listEnd = await call('GET', '/api/central/slides', undefined, { cookie: centralCookie });
+    assert.ok(!listEnd.json.slides.some((x) => x.id === createdId), 'deleted slide removed from storage');
+
+    // Central panel wiring (functional only, same design).
+    const centralJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'central.js'), 'utf8');
+    assert.ok(centralJs.includes('شرائح الإعلانات'), 'central panel has slides card');
+    assert.ok(centralJs.includes('/api/central/slides'), 'central panel calls slides API');
+    assert.ok(centralJs.includes('esc(v.title)'), 'central panel escapes slide title');
+    assert.ok(fs.existsSync(path.join(dir, 'slides.json')), 'slides.json persisted under DATA_DIR');
+
+    // Entity page + shop admin unchanged: no sliders/stats/result bar there.
+    const page = await call('GET', '/e/salon-abood');
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes('صالون عبود') && page.text.includes('150 YER'), 'entity page intact');
+    assert.ok(!page.text.includes('data-slider') && !page.text.includes('stats-strip') && !page.text.includes('أعلن هنا'), 'entity page has no home sliders');
+    const admin = await call('GET', '/e/salon-abood/admin');
+    assert.equal(admin.status, 200);
+    assert.ok(!admin.text.includes('data-slider') && !admin.text.includes('شرائح الإعلانات'), 'shop admin has no slides pieces');
+  } finally {
+    clinicStore.updateSettings({ hours: savedHours });
     clock.minutes = 8 * 60;
   }
 });

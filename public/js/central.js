@@ -33,6 +33,11 @@
       invalid_type: 'اختار نوع الجهة من القائمة.',
       already_converted: 'هذا الطلب تحوّل لجهة من قبل.',
       entity_not_found: 'الجهة المرتبطة بالطلب غير موجودة.',
+      invalid_target: 'رابط الشريحة لازم يكون داخلي في حجز فقط: اكتب رابطًا يبدأ بـ / أو رابط جهة مثل clinic-tajribi.',
+      title_required: 'اكتب عنوان الشريحة لو سمحت.',
+      invalid_kind: 'اختار نوع الشريحة من القائمة.',
+      invalid_dates: 'تاريخ نهاية العرض لازم يكون بعد تاريخ البداية.',
+      invalid_image: 'رابط الصورة لازم يكون رابط https كامل، أو اتركه فاضيًا.',
     };
     const code = err && (err.code || err.message);
     el.textContent = messages[code] || code || 'error';
@@ -113,11 +118,39 @@
     </div>`;
   }
 
+  function slideRow(v) {
+    const kindLabel = v.kind === 'promo' ? 'ترويجية (لحجز)' : 'إعلانية';
+    const windowLine = (v.startDate || v.endDate) ? ` · من ${esc(v.startDate || '…')} إلى ${esc(v.endDate || '…')}` : '';
+    return `<div class="entity slide-row" data-slide-id="${esc(v.id)}">
+      <div><b>${esc(v.title)}</b> <span class="muted">${kindLabel}</span> <span class="badge">${esc(v.badge || (v.kind === 'ad' ? 'إعلان' : 'من حجز'))}</span> <span class="${v.active === false ? 'status-off' : 'status-on'}">${v.active === false ? 'موقوفة' : 'مفعّلة'}</span></div>
+      <p class="muted" style="margin:4px 0 10px">${esc(v.subtitle || '')}${windowLine} · الهدف: <span dir="ltr">${esc(v.target || '')}</span></p>
+      <form class="slide-edit grid">
+        <label class="field">نوع الشريحة<select name="kind"><option value="promo"${v.kind === 'promo' ? ' selected' : ''}>ترويجية لحجز نفسه</option><option value="ad"${v.kind === 'ad' ? ' selected' : ''}>إعلانية (لمن يريد الإعلان عندنا)</option></select></label>
+        <label class="field">العنوان<input name="title" value="${esc(v.title || '')}" required></label>
+        <label class="field">النص الصغير<input name="subtitle" value="${esc(v.subtitle || '')}"></label>
+        <label class="field">الشارة<input name="badge" value="${esc(v.badge || '')}" placeholder="من حجز / إعلان"></label>
+        <label class="field">زر الشريحة<input name="cta" value="${esc(v.cta || '')}"></label>
+        <label class="field">الهدف (رابط داخلي / أو رابط جهة)<input name="target" dir="ltr" value="${esc(v.target || '')}" placeholder="/join أو clinic-tajribi" required></label>
+        <label class="field">رابط صورة (اختياري)<input name="imageUrl" dir="ltr" type="url" value="${esc(v.imageUrl || '')}"></label>
+        <label class="field">من تاريخ (اختياري)<input name="startDate" type="date" dir="ltr" value="${esc(v.startDate || '')}"></label>
+        <label class="field">إلى تاريخ (اختياري)<input name="endDate" type="date" dir="ltr" value="${esc(v.endDate || '')}"></label>
+        <label class="row" style="align-items:center"><input name="active" type="checkbox"${v.active === false ? '' : ' checked'} style="width:auto"> الشريحة مفعّلة وتظهر في الرئيسية</label>
+        <div><button class="btn ghost sm" type="submit">حفظ الشريحة</button></div>
+      </form>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" data-slide-toggle>${v.active === false ? 'تفعيل' : 'إيقاف'}</button>
+        <button type="button" class="btn danger sm" data-slide-delete>حذف الشريحة</button>
+      </div>
+    </div>`;
+  }
+
   async function renderPanel() {
-    const [{ entities }, { requests, newCount }] = await Promise.all([
+    const [{ entities }, { requests, newCount }, { slides }] = await Promise.all([
       api('GET', '/api/central/entities'),
       api('GET', '/api/central/join-requests'),
+      api('GET', '/api/central/slides'),
     ]);
+    const slideList = Array.isArray(slides) ? slides : [];
     const joinRequests = Array.isArray(requests) ? requests : [];
     const newCountValue = typeof newCount === 'number' ? newCount : joinRequests.filter((x) => x.status === 'new').length;
     let convertingJoinId = '';
@@ -144,6 +177,24 @@
     <div class="card">
       <h2>طلبات الإضافة <span class="badge" data-new-count>طلبات جديدة: ${newCountValue}</span></h2>
       ${joinRequests.length ? joinRequests.map(joinRequestRow).join('') : '<p class="muted">ما في طلبات إضافة بعد</p>'}
+    </div>
+    <div class="card">
+      <h2>شرائح الإعلانات</h2>
+      <p class="muted">وحدة «ترويجية» لتسويق حجز نفسه وخدماته، ووحدة «إعلانية» لمن يريد الإعلان عندنا. الشريحة الموقوفة أو المنتهية ما تظهر في الرئيسية. الهدف لازم يكون رابطًا داخليًا في حجز فقط.</p>
+      <form id="slide-create" class="grid">
+        <label class="field">نوع الشريحة<select name="kind"><option value="promo">ترويجية لحجز نفسه</option><option value="ad">إعلانية (لمن يريد الإعلان عندنا)</option></select></label>
+        <label class="field">العنوان<input name="title" required></label>
+        <label class="field">النص الصغير<input name="subtitle"></label>
+        <label class="field">الشارة<input name="badge" placeholder="من حجز / إعلان"></label>
+        <label class="field">زر الشريحة<input name="cta" placeholder="مثال: احجز الآن"></label>
+        <label class="field">الهدف (رابط داخلي / أو رابط جهة)<input name="target" dir="ltr" placeholder="/join أو clinic-tajribi" required></label>
+        <label class="field">رابط صورة (اختياري)<input name="imageUrl" dir="ltr" type="url"></label>
+        <label class="field">من تاريخ (اختياري)<input name="startDate" type="date" dir="ltr"></label>
+        <label class="field">إلى تاريخ (اختياري)<input name="endDate" type="date" dir="ltr"></label>
+        <label class="row" style="align-items:center"><input name="active" type="checkbox" checked style="width:auto"> الشريحة مفعّلة وتظهر في الرئيسية</label>
+        <div><button class="btn" type="submit">إضافة شريحة</button></div>
+      </form>
+      ${slideList.length ? slideList.map(slideRow).join('') : '<p class="muted">ما في شرائح بعد</p>'}
     </div>
     <div class="card">
       <h2>الجهات</h2>
@@ -251,6 +302,48 @@
         try {
           await api('DELETE', `/api/central/join-requests/${encodeURIComponent(id)}`);
           if (convertingJoinId === id) convertingJoinId = '';
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+    });
+    const slidePayload = (f) => ({
+      kind: f.kind.value, title: f.title.value, subtitle: f.subtitle.value,
+      badge: f.badge.value, cta: f.cta.value, target: f.target.value,
+      imageUrl: f.imageUrl.value, active: f.active.checked,
+      startDate: f.startDate.value || '', endDate: f.endDate.value || '',
+    });
+    const slideCreate = document.getElementById('slide-create');
+    if (slideCreate) slideCreate.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('POST', '/api/central/slides', slidePayload(e.target));
+        renderPanel();
+      } catch (err) { showError(err); }
+    });
+    app.querySelectorAll('.slide-row').forEach((row) => {
+      const id = row.dataset.slideId;
+      const view = slideList.find((v) => v.id === id);
+      if (!view) return;
+      const form = row.querySelector('.slide-edit');
+      if (form) form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('PUT', `/api/central/slides/${encodeURIComponent(id)}`, slidePayload(e.target));
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+      const toggleBtn = row.querySelector('[data-slide-toggle]');
+      if (toggleBtn) toggleBtn.addEventListener('click', async () => {
+        try {
+          await api('PUT', `/api/central/slides/${encodeURIComponent(id)}`, { active: view.active === false });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
+      const deleteBtn = row.querySelector('[data-slide-delete]');
+      if (deleteBtn) deleteBtn.addEventListener('click', async () => {
+        if (!confirm('حذف هذه الشريحة من الرئيسية؟')) return;
+        try {
+          await api('DELETE', `/api/central/slides/${encodeURIComponent(id)}`);
           renderPanel();
         } catch (err) { showError(err); }
       });

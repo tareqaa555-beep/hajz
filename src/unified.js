@@ -147,6 +147,104 @@ function createUnifiedApp(o = {}) {
     return { value: { businessName, type, city, requesterName, whatsapp, services, notes } };
   }
 
+  // ---------- home slides: promo (للحجز نفسه) + ads (لمن يريد الإعلان) ----------
+  const slidesFile = path.join(dataDir, 'slides.json');
+  const HOUSE_AD_SLIDE = {
+    id: 'house-ad', kind: 'ad', badge: 'من حجز', title: 'أعلن هنا',
+    subtitle: 'تحب تعلن عندنا؟ مساحتك الإعلانية تصل لزبائن حجز', cta: 'ابدأ إعلانك',
+    target: '/join', imageUrl: '', active: true, startDate: '', endDate: '', sort: 999,
+    createdAt: '',
+  };
+  function seedSlides() {
+    const now = new Date().toISOString();
+    return [
+      { id: 'promo-main', kind: 'promo', badge: 'من حجز', title: 'احجز موعدك من مكان واحد', subtitle: 'صالونات وعيادات ومراكز تدريب وخدمات أخرى', cta: 'تصفح الجهات', target: '/', imageUrl: '', active: true, startDate: '', endDate: '', sort: 1, createdAt: now },
+      { id: 'promo-install', kind: 'promo', badge: 'من حجز', title: 'ثبّت حجز على جوالك', subtitle: 'تطبيق واحد بدون متجر — يوصلك لكل الجهات بسرعة', cta: 'ثبّت التطبيق', target: '#install', imageUrl: '', active: true, startDate: '', endDate: '', sort: 2, createdAt: now },
+      { id: 'promo-join', kind: 'promo', badge: 'من حجز', title: 'عندك جهة؟ انضم لحجز', subtitle: 'خلي زبائنك يحجزون عندك من نفس المكان', cta: 'اطلب إضافة جهتك', target: '/join', imageUrl: '', active: true, startDate: '', endDate: '', sort: 3, createdAt: now },
+      { id: 'ad-clinic-founding', kind: 'ad', badge: 'إعلان تجريبي', title: 'عيادة أسنان تجريبية', subtitle: 'معاينة وتنظيف وتلميع — احجز موعدك ذلحين', cta: 'احجز الآن', target: 'clinic-tajribi', imageUrl: '', active: true, startDate: '', endDate: '', sort: 1, createdAt: now },
+    ];
+  }
+  function readSlides() {
+    const data = readJson(slidesFile);
+    if (!data) {
+      const seeds = seedSlides();
+      saveSlides(seeds);
+      return seeds;
+    }
+    const list = Array.isArray(data) ? data : data.slides;
+    return Array.isArray(list) ? list : [];
+  }
+  function saveSlides(list) {
+    fs.mkdirSync(dataDir, { recursive: true });
+    writeJsonAtomic(slidesFile, { version: 1, slides: list });
+  }
+  function slideToday() {
+    try { return clock ? clock().date : A.nowIn('Asia/Aden').date; } catch { return new Date().toISOString().slice(0, 10); }
+  }
+  function visibleSlides(kind) {
+    const today = slideToday();
+    return readSlides()
+      .filter((x) => x && x.kind === kind && x.active !== false)
+      .filter((x) => (!x.startDate || x.startDate <= today) && (!x.endDate || x.endDate >= today))
+      .sort((a, b) => ((a.sort || 0) - (b.sort || 0)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  }
+  function validateSlideTarget(raw) {
+    const target = clean(raw, 200);
+    if (!target) return { error: 'invalid_target' };
+    if (target === '#install') return { value: target };
+    if (target.startsWith('/')) {
+      if (target.startsWith('//') || target.includes('\\') || target.includes(':') || /[\s<>"]/.test(target)) return { error: 'invalid_target' };
+      if (!/^\/[A-Za-z0-9\-_\/]*(#[A-Za-z0-9\-_]*)?$/.test(target)) return { error: 'invalid_target' };
+      return { value: target };
+    }
+    if (SLUG_RE.test(target) && !RESERVED.has(target)) return { value: target };
+    return { error: 'invalid_target' };
+  }
+  function validateSlide(input, partialItem) {
+    const b = input || {};
+    const bad = (error) => ({ error });
+    const out = {};
+    const kind = b.kind !== undefined ? clean(b.kind, 20) : (partialItem ? partialItem.kind : '');
+    if (b.kind !== undefined || !partialItem) {
+      if (!['promo', 'ad'].includes(kind)) return bad('invalid_kind');
+      out.kind = kind;
+    }
+    if (b.title !== undefined || !partialItem) {
+      const title = clean(b.title, 120);
+      if (title.length < 2) return bad('title_required');
+      out.title = title;
+    }
+    if (b.subtitle !== undefined) out.subtitle = clean(b.subtitle, 200);
+    if (b.cta !== undefined) out.cta = clean(b.cta, 60);
+    if (b.badge !== undefined) out.badge = clean(b.badge, 40);
+    if (!partialItem && !out.badge) out.badge = kind === 'ad' ? 'إعلان' : 'من حجز';
+    if (b.target !== undefined || !partialItem) {
+      const t = validateSlideTarget(b.target);
+      if (t.error) return bad(t.error);
+      out.target = t.value;
+    }
+    if (b.imageUrl !== undefined) {
+      const imageUrl = clean(b.imageUrl, 500);
+      if (imageUrl) {
+        let ok = false;
+        try { const u = new URL(imageUrl); ok = u.protocol === 'https:'; } catch { ok = false; }
+        if (!ok) return bad('invalid_image');
+      }
+      out.imageUrl = imageUrl;
+    }
+    if (b.active !== undefined) out.active = !!b.active;
+    const startDate = b.startDate !== undefined ? clean(b.startDate, 20) : (partialItem ? (partialItem.startDate || '') : '');
+    const endDate = b.endDate !== undefined ? clean(b.endDate, 20) : (partialItem ? (partialItem.endDate || '') : '');
+    for (const d of [startDate, endDate]) {
+      if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d + 'T00:00:00Z')))) return bad('invalid_dates');
+    }
+    if (startDate && endDate && endDate < startDate) return bad('invalid_dates');
+    if (b.startDate !== undefined) out.startDate = startDate;
+    if (b.endDate !== undefined) out.endDate = endDate;
+    if (b.sort !== undefined) out.sort = Number.isFinite(Number(b.sort)) ? Number(b.sort) : 0;
+    return { value: out };
+  }
+
   // ---------- one-time migration from the single-business layout ----------
   // Legacy files at the data root stay untouched as a backup; the salon
   // data is copied into its own tenant folder exactly once.
@@ -265,6 +363,8 @@ function createUnifiedApp(o = {}) {
       url: `/e/${entity.slug}`,
       servicesCount: services.length,
       services: services.slice(0, 2).map((x) => x.name),
+      minPrice: (() => { const ps = services.map((x) => Number(x.price)).filter((n) => Number.isFinite(n) && n > 0); return ps.length ? Math.min(...ps) : null; })(),
+      currency: s.currency || 'YER',
       open: status.open,
       statusText: status.text,
     };
@@ -280,14 +380,15 @@ function createUnifiedApp(o = {}) {
     const cities = [...new Set(views.map((v) => v.city).filter(Boolean))];
     const bySection = SECTIONS.map((sec) => ({ sec, items: views.filter((v) => v.section.key === sec.key) })).filter((g) => g.items.length);
     const chips = [{ key: 'all', title: 'الكل' }, ...SECTIONS.map((s) => ({ key: s.key, title: s.title }))];
-    const sectionsHtml = bySection.map(({ sec, items }) => `
-    <section class="dir-section" data-section="${esc(sec.key)}">
-      <h2 class="sec-title"><span class="sec-pill">${esc(sec.title)}<span class="sec-count">${items.length}</span></span></h2>
-      <div class="cards">
-        ${items.map((v) => {
-          const search = `${v.name} ${v.address} ${v.typeLabel} ${v.services.join(' ')} ${v.tagline}`.toLowerCase();
-          const sub = v.services.length ? v.services.join(' · ') : v.tagline;
-          return `<article class="card" data-category="${esc(v.section.key)}" data-search="${esc(search)}" data-slug="${esc(v.slug)}" data-name="${esc(v.name)}" data-city="${esc(v.city || '')}" data-open="${v.open ? 'true' : 'false'}">
+    const viewsSorted = views.map((v, i) => ({ v, i }))
+      .sort((x, y) => ((y.v.open ? 1 : 0) - (x.v.open ? 1 : 0)) || (x.i - y.i))
+      .map((x) => x.v);
+    const totalEntities = views.length;
+    const categoryCount = bySection.length;
+    const openCount = views.filter((v) => v.open).length;
+    function cardHtml(v) {
+      const search = `${v.name} ${v.address} ${v.typeLabel} ${v.services.join(' ')} ${v.tagline}`.toLowerCase();
+      return `<article class="card" data-category="${esc(v.section.key)}" data-search="${esc(search)}" data-slug="${esc(v.slug)}" data-name="${esc(v.name)}" data-city="${esc(v.city || '')}" data-open="${v.open ? 'true' : 'false'}">
           <a class="card-link" href="${esc(v.url)}" aria-label="احجز عند ${esc(v.name)}">
           <span class="avatar" style="--h:${hueFor(v.name)}">${esc(initials(v.name))}</span>
           <span class="card-main">
@@ -296,6 +397,7 @@ function createUnifiedApp(o = {}) {
             ${v.address ? `<small>${esc(v.address)}</small>` : ''}
             ${v.services.length ? `<span class="svc-chips">${v.services.map((x) => `<span class="svc-chip">${esc(x)}</span>`).join('')}</span>` : (v.tagline ? `<small>${esc(v.tagline)}</small>` : '')}
             <span class="status-badge ${v.open ? 'open' : 'closed'}"><i aria-hidden="true"></i>${esc(v.statusText)}</span>
+            ${v.minPrice != null ? `<small class="from-price">تبدأ من ${esc(v.minPrice)} ${esc(v.currency || 'YER')}</small>` : ''}
             <small class="go">شوف الخدمات واحجز</small>
           </span>
           </a>
@@ -305,9 +407,37 @@ function createUnifiedApp(o = {}) {
             <span class="chev">‹</span>
           </span>
         </article>`;
-        }).join('')}
-      </div>
-    </section>`).join('');
+    }
+    const unifiedCardsHtml = viewsSorted.map(cardHtml).join('');
+    function slideHref(target) {
+      const t = String(target || '/');
+      if (t.startsWith('/')) return t;
+      return `/e/${t}`;
+    }
+    function slideHtml(slide) {
+      const badge = slide.badge || (slide.kind === 'ad' ? 'إعلان' : 'من حجز');
+      const ctaLabel = esc(slide.cta || 'اعرف أكثر');
+      const cta = slide.target === '#install'
+        ? `<button type="button" class="slide-cta" data-slide-install>${ctaLabel}</button>`
+        : `<a class="slide-cta" href="${esc(slideHref(slide.target))}">${ctaLabel}</a>`;
+      const img = slide.imageUrl && String(slide.imageUrl).startsWith('https://')
+        ? `<img class="slide-img" src="${esc(slide.imageUrl)}" alt="" loading="lazy">` : '';
+      return `<div class="slide" data-slide aria-hidden="true"><span class="slide-badge">${esc(badge)}</span><b class="slide-title">${esc(slide.title || '')}</b><small class="slide-sub">${esc(slide.subtitle || '')}</small>${cta}${img}</div>`;
+    }
+    function sliderUnitHtml(kind, label, slides) {
+      if (!slides.length) return '';
+      return `<div class="slider-unit" data-slider="${kind}" data-home-only aria-roledescription="carousel" aria-label="${esc(label)}"><div class="slider-track">${slides.map(slideHtml).join('')}</div><div class="slider-dots" data-slider-dots></div></div>`;
+    }
+    const promoSlides = visibleSlides('promo');
+    const adSlidesVisible = visibleSlides('ad');
+    const adSlidesRender = adSlidesVisible.length ? adSlidesVisible : [HOUSE_AD_SLIDE];
+    const promoUnitHtml = sliderUnitHtml('promo', 'عروض حجز', promoSlides);
+    const adsUnitHtml = sliderUnitHtml('ads', 'إعلانات حجز', adSlidesRender);
+    const statsHtml = `<div class="stats-strip" data-home-only aria-label="أرقام حجز الحقيقية">
+<button type="button" class="stat" data-stat-total aria-label="كل الجهات، ${totalEntities} جهة"><b data-stat-total-value>${totalEntities}</b><span>جهة</span></button>
+<button type="button" class="stat" data-stat-cats aria-label="الأقسام، ${categoryCount} أقسام"><b data-stat-cats-value>${categoryCount}</b><span>أقسام</span></button>
+<button type="button" class="stat" data-stat-open aria-label="مفتوح ذلحين، ${openCount} جهة"><b data-stat-open-value>${openCount}</b><span>مفتوح ذلحين</span></button>
+</div>`;
     return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -388,41 +518,79 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 .bottom-nav button svg{width:23px;height:23px}
 .bottom-nav button.on{color:#fff;background:var(--hajz-grad-text);box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
 .bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-tile:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.join-btn:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-tile{transition:none!important}.card:active,.cat-tile:active{transform:none!important}}
+.search-share{position:absolute;inset-inline-end:54px;width:40px;height:40px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E;font-size:18px;cursor:pointer;display:grid;place-items:center}
+.search input{padding-inline-end:104px}
+.stats-strip{display:flex;gap:8px;margin:8px 0 0}
+.stat{flex:1 1 0;font:inherit;min-height:56px;border:1.5px solid #f0e2d3;background:#fff;border-radius:16px;color:#3a2a21;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:6px 4px}
+.stat b{font-size:19px;line-height:1.1;color:#C2451E}
+.stat span{font-size:12px;font-weight:700;color:#8a7768}
+.slider-unit{position:relative;height:112px;border-radius:20px;overflow:hidden;margin:8px 0 0;background:var(--hajz-grad-text);color:#fff;box-shadow:0 10px 24px rgba(194,69,30,.18)}
+.slider-unit[data-slider="ads"]{height:96px}
+.slider-track{position:absolute;inset:0}
+.slide{position:absolute;inset:0;padding:20px 18px 24px;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.slide.on{opacity:1;visibility:visible;pointer-events:auto}
+.slide-badge{align-self:flex-start;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:1px 10px;font-size:11px;font-weight:800;line-height:1.6;margin-bottom:4px}
+.slide-title{font-size:19px;font-weight:800;line-height:1.35}
+.slide-sub{font-size:13px;font-weight:600;opacity:.92;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.slide-cta{display:inline-flex;align-items:center;font:inherit;font-weight:800;font-size:13px;color:#C2451E;background:#fff;border:0;border-radius:999px;padding:5px 16px;min-height:36px;margin-top:6px;text-decoration:none;cursor:pointer}
+.slide-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;pointer-events:none}
+.slider-dots{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
+.slider-dot{width:9px;height:9px;border-radius:999px;border:0;background:rgba(255,255,255,.55);cursor:pointer;padding:0;min-width:9px;min-height:9px}
+.slider-dot.on{background:#fff;width:22px}
+.unified-list{scroll-margin-top:170px}
+.list-title{margin:22px 0 10px;font-size:20px;text-align:center}
+.result-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff5ee;border:1.5px solid #f0d9c8;color:#8a4a2b;border-radius:999px;padding:6px 8px 6px 16px;margin:0 0 12px;font-weight:800;font-size:14px}
+.result-bar[hidden]{display:none}
+.result-show-all{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:8px 18px;min-height:40px;cursor:pointer;flex:0 0 auto}
+.home-footer-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:20px 0 0}
+.mini-action{font:inherit;font-weight:800;font-size:14px;border-radius:999px;min-height:44px;padding:8px 18px;cursor:pointer;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E}
+.mini-action[hidden]{display:none}
+.from-price{color:#8a7768;font-weight:700}
+[data-home-only][hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){.slide{transition:none!important}}
+
 </style>
 </head>
 <body><div class="wrap">
 <header class="topbar" id="topbar">
   <span class="brand"><img class="brand-logo" src="/img/icon.svg" alt=""><span class="brand-name">حجز</span></span>
-  <p class="sub">اختر الجهة اللي تبغى تحجز عندها</p>
+  <p class="sub">اختر الجهة اللي تحب تحجز عندها</p>
 </header>
 <main id="view-home">
 <div class="filters" id="filters">
-<div class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على صالون، عيادة، مركز تدريب..." aria-label="بحث"><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
+<div class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على صالون، عيادة، مركز تدريب..." aria-label="بحث"><button type="button" class="search-share" data-share-directory aria-label="شارك دليل حجز" title="شارك دليل حجز">↗</button><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
 </div>
 <div class="controls">
-<div class="chips">${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(c.title)}</button>`).join('')}</div>
-<div class="chips city-chips" id="city-filters" aria-label="فلترة حسب المدينة">
+<div class="chips main-chips">
+${chips.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-filter="${esc(c.key)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(c.title)}</button>`).join('')}
 <button type="button" class="chip on" data-city-filter="all" aria-pressed="true">كل المدن</button>
 ${cities.map((c) => `<button type="button" class="chip" data-city-filter="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}
 <button type="button" class="chip open-chip" data-open-now aria-pressed="false">مفتوح ذلحين</button>
 </div>
-<div class="share-row">
-<button type="button" class="share-dir-btn" data-share-directory>شارك دليل حجز</button>
-<button type="button" class="install-btn" id="install-hajz">ثبّت حجز على جوالك</button>
 </div>
-<p class="install-hint" id="install-hint" hidden>في الآيفون: افتح قائمة المشاركة ثم «إضافة إلى الشاشة الرئيسية». في كروم أندرويد: قائمة ⋮ ثم «تثبيت التطبيق».</p>
-</div>
+${statsHtml}
+${promoUnitHtml}
+${adsUnitHtml}
 <div class="cat-index" id="cat-index" hidden>
 <h2 class="cat-title">الأقسام</h2>
 <div class="cat-list">${bySection.map(({ sec, items }) => `<button type="button" class="cat-tile" data-cat-go="${esc(sec.key)}" data-cat-tile="${esc(sec.key)}" aria-pressed="false" aria-label="${esc(sec.title)}، ${esc(countLabel(items.length))}"><span class="cat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${sec.icon}</svg></span><span class="cat-pick" data-cat-pick hidden>مختار</span><span class="cat-name">${esc(sec.title)}</span><span class="cat-count">${esc(countLabel(items.length))}</span><span class="cat-hint">${esc(sec.hint)}</span><span class="cat-chev" aria-hidden="true">‹</span></button>`).join('')}</div>
 </div>
-${sectionsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</p>'}
-<section class="join-cta" aria-labelledby="join-cta-title">
-<h2 id="join-cta-title">عندك جهة وتبغى تنضم لحجز؟</h2>
+<section class="unified-list" id="all-entities" data-home-only>
+<h2 class="list-title sec-title"><span class="sec-pill">كل الجهات<span class="sec-count" data-total-count>${totalEntities}</span></span></h2>
+<div class="result-bar" id="result-bar" hidden><span>يُعرض <b data-shown-count>${totalEntities}</b> من <b data-total-count-2>${totalEntities}</b></span><button type="button" class="result-show-all" data-show-all>إظهار الكل</button></div>
+<div class="cards" id="unified-cards">${unifiedCardsHtml || '<p class="empty">ما في جهات مفعّلة ذلحين</p>'}</div>
+</section>
+<section class="join-cta" data-home-only aria-labelledby="join-cta-title">
+<h2 id="join-cta-title">عندك جهة وتحب تنضم لحجز؟</h2>
 <p>اطلب الإضافة وخلي جهاتك تظهر في الدليل والزبائن يحجزون عندك من نفس المكان. الطلب للمراجعة والتواصل فقط، وبدون حساب.</p>
 <a class="join-btn" href="/join">اطلب إضافة جهتك</a>
 </section>
-<div class="empty" id="no-results" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>ما ظهرت أي جهة مطابقة لبحثك<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
+<div class="home-footer-actions" data-home-only>
+<button type="button" class="mini-action" data-share-directory>↗ شارك دليل حجز</button>
+<button type="button" class="mini-action" id="install-hajz">ثبّت حجز على جوالك</button>
+<p class="install-hint" id="install-hint" hidden style="flex-basis:100%">في الآيفون: افتح قائمة المشاركة ثم «إضافة إلى الشاشة الرئيسية». في كروم أندرويد: قائمة ⋮ ثم «تثبيت التطبيق».</p>
+</div>
+<div class="empty" id="no-results" data-home-only hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>ما ظهرت أي جهة مطابقة لبحثك<br><button type="button" class="empty-action" data-empty-home>تصفح كل الجهات</button></div>
 </main>
 <section class="panel" id="view-favorites" hidden>
 <h2>المفضلة</h2>
@@ -528,33 +696,37 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 
   function apply() {
     const needle = q.value.trim().toLowerCase();
-    let anyVisible = false;
-    homeView.querySelectorAll('.dir-section').forEach((sec) => {
-      let visible = 0;
-      sec.querySelectorAll('.card').forEach((card) => {
-        const okCat = cat === 'all' || card.dataset.category === cat;
-        const okCity = city === 'all' || card.dataset.city === city;
-        const okOpen = !openNow || card.dataset.open === 'true';
-        const okQ = !needle || card.dataset.search.includes(needle);
-        const show = okCat && okCity && okOpen && okQ;
-        card.style.display = show ? '' : 'none';
-        if (show) { visible++; anyVisible = true; }
-      });
-      sec.hidden = visible === 0;
+    let shown = 0;
+    const cards = [...document.querySelectorAll('#unified-cards .card')];
+    cards.forEach((card) => {
+      const okCat = cat === 'all' || card.dataset.category === cat;
+      const okCity = city === 'all' || card.dataset.city === city;
+      const okOpen = !openNow || card.dataset.open === 'true';
+      const okQ = !needle || (card.dataset.search || '').includes(needle);
+      const show = okCat && okCity && okOpen && okQ;
+      card.style.display = show ? '' : 'none';
+      if (show) shown++;
     });
-    document.getElementById('no-results').hidden = anyVisible;
+    const shownEl = document.querySelector('[data-shown-count]');
+    if (shownEl) shownEl.textContent = String(shown);
+    const resultBar = document.getElementById('result-bar');
+    const filtersActive = cat !== 'all' || city !== 'all' || openNow || !!needle;
+    if (resultBar) resultBar.hidden = !filtersActive || tab === 'categories';
+    const noRes = document.getElementById('no-results');
+    if (noRes) noRes.hidden = shown > 0;
     if (clearSearch) clearSearch.hidden = !needle;
     updateCatIndex();
   }
 
   function updateCatIndex() {
-    if (!catIndex) return;
-    catIndex.hidden = !(tab === 'categories' && !q.value.trim() && city === 'all' && !openNow);
+    const isCats = tab === 'categories';
+    if (catIndex) catIndex.hidden = !isCats;
+    document.querySelectorAll('[data-home-only]').forEach((el) => { el.hidden = isCats; });
   }
 
-  function scrollToSection(key) {
-    const sec = homeView.querySelector('.dir-section[data-section="' + key + '"]');
-    if (sec && !sec.hidden) sec.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  function scrollToUnifiedList() {
+    const el = document.getElementById('all-entities');
+    if (el) el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
   function setChip(next, options) {
@@ -572,7 +744,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
       if (pick) pick.hidden = !on;
     });
     apply();
-    if (options && options.scroll && next !== 'all') scrollToSection(next);
+    if (options && options.scroll && next !== 'all') scrollToUnifiedList();
   }
 
   function setCity(next) {
@@ -687,13 +859,30 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
     setTab(nextTab || 'home');
   }
 
-  q.addEventListener('input', apply);
+  q.addEventListener('input', () => { if (tab === 'categories') setTab('home', { keepScroll: true }); apply(); });
   if (clearSearch) clearSearch.addEventListener('click', () => { q.value = ''; apply(); q.focus(); });
   document.querySelectorAll('[data-empty-home]').forEach((btn) => btn.addEventListener('click', () => resetHome('home')));
   chips.forEach((chip) => chip.addEventListener('click', () => setChip(chip.dataset.filter, { scroll: true })));
-  document.querySelectorAll('[data-cat-go]').forEach((btn) => btn.addEventListener('click', () => setChip(btn.dataset.catGo, { scroll: true })));
-  cityChips.forEach((chip) => chip.addEventListener('click', () => setCity(chip.dataset.cityFilter)));
-  if (openChip) openChip.addEventListener('click', () => setOpenNow(!openNow));
+  document.querySelectorAll('[data-show-all]').forEach((btn) => btn.addEventListener('click', () => {
+    q.value = '';
+    setChip('all');
+    setCity('all');
+    setOpenNow(false);
+  }));
+  const statTotal = document.querySelector('[data-stat-total]');
+  if (statTotal) statTotal.addEventListener('click', () => {
+    q.value = '';
+    setChip('all');
+    setCity('all');
+    setOpenNow(false);
+  });
+  const statCats = document.querySelector('[data-stat-cats]');
+  if (statCats) statCats.addEventListener('click', () => setTab('categories'));
+  const statOpen = document.querySelector('[data-stat-open]');
+  if (statOpen) statOpen.addEventListener('click', () => setOpenNow(!openNow));
+  document.querySelectorAll('[data-cat-go]').forEach((btn) => btn.addEventListener('click', () => { setTab('home', { keepScroll: true }); setChip(btn.dataset.catGo, { scroll: true }); }));
+  cityChips.forEach((chip) => chip.addEventListener('click', () => { if (tab === 'categories') setTab('home', { keepScroll: true }); setCity(chip.dataset.cityFilter); }));
+  if (openChip) openChip.addEventListener('click', () => { if (tab === 'categories') setTab('home', { keepScroll: true }); setOpenNow(!openNow); });
 
   tabs.forEach((btn) => btn.addEventListener('click', () => {
     const next = btn.dataset.tab;
@@ -796,6 +985,63 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/directory-sw.js', { scope: '/' }).catch(() => {});
   }
+
+  function initSlider(unit) {
+    const slides = [...unit.querySelectorAll('[data-slide]')];
+    if (!slides.length) return;
+    const dotsBox = unit.querySelector('[data-slider-dots]');
+    let idx = 0;
+    let timer = null;
+    let touchX = null;
+    const dots = slides.map((slide, i) => {
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'slider-dot';
+      d.setAttribute('aria-label', 'شريحة ' + (i + 1));
+      d.addEventListener('click', () => { go(i); restart(); });
+      if (dotsBox) dotsBox.appendChild(d);
+      return d;
+    });
+    function go(i) {
+      idx = (i + slides.length) % slides.length;
+      slides.forEach((slide, j) => {
+        slide.classList.toggle('on', j === idx);
+        slide.setAttribute('aria-hidden', j === idx ? 'false' : 'true');
+      });
+      dots.forEach((d, j) => d.classList.toggle('on', j === idx));
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function restart() {
+      stop();
+      if (reduceMotion || slides.length < 2) return;
+      timer = setInterval(() => go(idx + 1), 5000);
+    }
+    unit.addEventListener('pointerenter', stop);
+    unit.addEventListener('pointerleave', restart);
+    unit.addEventListener('focusin', stop);
+    unit.addEventListener('focusout', restart);
+    unit.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; stop(); }, { passive: true });
+    unit.addEventListener('touchend', (e) => {
+      if (touchX == null) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 30) go(idx + (dx < 0 ? 1 : -1));
+      touchX = null;
+      restart();
+    }, { passive: true });
+    go(0);
+    restart();
+  }
+  document.querySelectorAll('[data-slider]').forEach(initSlider);
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest ? event.target.closest('[data-slide-install]') : null;
+    if (!btn) return;
+    event.preventDefault();
+    if (installBtn) {
+      installBtn.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+      installBtn.click();
+    }
+    if (installHint) installHint.hidden = false;
+  });
 
   refreshFavoriteButtons();
   renderFavorites();
@@ -935,7 +1181,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     id: '/',
     name: 'حجز Hajz',
     short_name: 'حجز',
-    description: 'حجز — اختر الجهة اللي تبغى تحجز عندها',
+    description: 'حجز — اختر الجهة اللي تحب تحجز عندها',
     lang: 'ar',
     dir: 'rtl',
     start_url: '/',
@@ -1107,6 +1353,47 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     const next = list.filter((x) => x.id !== req.params.id);
     if (next.length === list.length) return res.status(404).json({ error: 'not_found' });
     saveJoinRequests(next);
+    return res.json({ ok: true });
+  });
+
+  central.get('/slides', (req, res) => {
+    const slides = [...readSlides()].sort((a, b) => ((a.sort || 0) - (b.sort || 0)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    return res.json({ slides });
+  });
+
+  central.post('/slides', (req, res) => {
+    const v = validateSlide(req.body || {}, null);
+    if (v.error) return res.status(400).json({ error: v.error });
+    const list = readSlides();
+    const item = {
+      id: crypto.randomBytes(6).toString('base64url').replace(/[-_]/g, 'x'),
+      kind: 'ad', badge: '', title: '', subtitle: '', cta: '', target: '/',
+      imageUrl: '', active: true, startDate: '', endDate: '', sort: 0,
+      ...v.value,
+      createdAt: new Date().toISOString(),
+    };
+    if (!item.sort) item.sort = list.reduce((m, x) => Math.max(m, x.sort || 0), 0) + 1;
+    list.push(item);
+    saveSlides(list);
+    return res.status(201).json(item);
+  });
+
+  central.put('/slides/:id', (req, res) => {
+    const list = readSlides();
+    const item = list.find((x) => x.id === req.params.id);
+    if (!item) return res.status(404).json({ error: 'not_found' });
+    const v = validateSlide(req.body || {}, item);
+    if (v.error) return res.status(400).json({ error: v.error });
+    Object.assign(item, v.value);
+    saveSlides(list);
+    return res.json(item);
+  });
+
+  central.delete('/slides/:id', (req, res) => {
+    const list = readSlides();
+    const next = list.filter((x) => x.id !== req.params.id);
+    if (next.length === list.length) return res.status(404).json({ error: 'not_found' });
+    saveSlides(next);
     return res.json({ ok: true });
   });
 
