@@ -35,6 +35,7 @@ const fakeClient = {
   async answerCallbackQuery(id, text) { callbacks.push({ id, text }); return {}; },
   async sendPhotoBuffer(chatId, buffer, opts = {}) { photos.push({ chatId: String(chatId), caption: opts.caption || '', bytes: buffer.length }); return {}; },
   async getUpdates() { return []; },
+  async downloadFile(fileId) { return { buffer: Buffer.from('fake-png-bytes'), filePath: 'photos/' + String(fileId || 'x') + '.png', mimeType: 'image/png', ext: 'png' }; },
   async setWebhook(url, secret) { webhookCalls.push({ url, secret }); return true; },
   async deleteWebhook() { return true; },
 };
@@ -343,4 +344,76 @@ test('bot flow: customer menu, office registration pending, supervisor approval,
   assert.equal(expiredAdmin.status, 200, 'owner web panel still opens after expiry');
   const home = await http('/');
   assert.ok(!home.text.includes('data-slug="' + entity.slug + '"'), 'expired office hidden from the directory');
+});
+
+test('office customization via Telegram, photo upload, and referral points', async () => {
+  const REFERRER = 555002333;
+  const REFERRED = 555003444;
+  const ownerEntity = appU.locals.unified.db.entities.find((e) => String(e.telegramOwnerId || '') === String(OWNER));
+  assert.ok(ownerEntity, 'owner entity from first test exists');
+  const store = entityStore(ownerEntity);
+
+  await handle(cbUpdate(OWNER, 'owner_custom'));
+  assert.ok(lastTextTo(OWNER).includes('تخصيص المكتب'), 'customization panel opens');
+  await handle(cbUpdate(OWNER, 'cust_color_0'));
+  assert.equal(store.settings.color, '#7B1E3B', 'preset burgundy color saved');
+  assert.equal(store.settings.color2, '#7C3AED', 'preset purple second color saved');
+  await handle(cbUpdate(OWNER, 'cust_tog_search'));
+  assert.equal(store.settings.showSearch, false, 'search hidden');
+  await handle(cbUpdate(OWNER, 'cust_tog_search'));
+  assert.equal(store.settings.showSearch, true, 'search shown again');
+  await handle(cbUpdate(OWNER, 'cust_announce'));
+  await handle(msgUpdate(OWNER, 'خصم الاختبار هذا الأسبوع'));
+  assert.equal(store.settings.announcement, 'خصم الاختبار هذا الأسبوع', 'announcement saved');
+
+  await handle(cbUpdate(OWNER, 'cust_logo'));
+  mid += 1;
+  await handle({ update_id: 500000 + mid, message: { message_id: mid, from: fromOf(OWNER), chat: { id: OWNER, type: 'private' }, photo: [{ file_id: 'logo1', width: 100, height: 100, file_size: 10 }] } });
+  assert.ok(String(store.settings.logo || '').startsWith('/uploads/'), 'logo saved from Telegram photo: ' + store.settings.logo);
+  assert.ok(fs.existsSync(path.join(store.uploadsDir, path.basename(store.settings.logo))), 'logo file written');
+  await handle(cbUpdate(OWNER, 'cust_del_logo'));
+  assert.equal(store.settings.logo, '', 'logo deleted');
+  await handle(cbUpdate(OWNER, 'cust_restore'));
+  assert.equal(store.settings.color, '#7B1E3B', 'restore defaults color');
+  assert.equal(store.settings.announcement, '', 'restore defaults clears announcement');
+
+  // Referral: code issued, no points before approval, 50 points after the referred office is approved.
+  await handle(msgUpdate(REFERRER, '/start'));
+  await handle(cbUpdate(REFERRER, 'referral_panel'));
+  const panel = lastTextTo(REFERRER);
+  assert.ok(panel.includes('نقاطي والإحالة'), 'referral panel opens');
+  const code = (panel.match(/R[0-9A-F]{6,}/i) || [])[0];
+  assert.ok(code, 'referral code issued: ' + panel);
+  await handle(msgUpdate(REFERRED, '/start ' + code));
+  await handle(cbUpdate(REFERRED, 'register_office'));
+  await handle(msgUpdate(REFERRED, 'مكتب الإحالة التجريبي'));
+  await handle(cbUpdate(REFERRED, 'reg_type:travel_tourism'));
+  await handle(msgUpdate(REFERRED, 'صنعاء، التحرير'));
+  await handle(msgUpdate(REFERRED, '+967777009999'));
+  await handle(msgUpdate(REFERRED, '-'));
+  await handle(msgUpdate(REFERRED, 'حجوزات سفر وسياحة'));
+  await handle(msgUpdate(REFERRED, '-'));
+  const reqItem = readRequests().find((r) => r.businessName === 'مكتب الإحالة التجريبي');
+  assert.ok(reqItem, 'referred office request stored');
+  await handle(cbUpdate(REFERRER, 'referral_panel'));
+  assert.ok(lastTextTo(REFERRER).includes('نقاطك: 0 نقطة'), 'no points before approval');
+  await handle(cbUpdate(SUPERVISOR, 'sup_approve:' + reqItem.id));
+  await handle(cbUpdate(REFERRER, 'referral_panel'));
+  assert.ok(lastTextTo(REFERRER).includes('نقاطك: 50 نقطة'), '50 points after approved referral: ' + lastTextTo(REFERRER));
+
+  // The referred office customizes its own page from Telegram; rendering reflects it.
+  const referredEntity = bySlug(readRequests().find((r) => r.id === reqItem.id).convertedSlug);
+  assert.ok(referredEntity, 'referred office provisioned');
+  const rstore = entityStore(referredEntity);
+  await handle(cbUpdate(REFERRED, 'cust_announce'));
+  await handle(msgUpdate(REFERRED, 'شريط اختبار الإحالة'));
+  await handle(cbUpdate(REFERRED, 'cust_tog_contact'));
+  assert.equal(rstore.settings.showContact, false, 'contact buttons hidden by owner toggle');
+  const page = await http('/e/' + referredEntity.slug);
+  assert.equal(page.status, 200, 'referred office page serves: ' + page.text.slice(0, 160));
+  assert.ok(page.text.includes('شريط اختبار الإحالة'), 'announcement renders on office page');
+  assert.ok(page.text.includes('id="svc-search"'), 'service search shown by default');
+  assert.ok(page.text.includes('--brand2:'), 'second brand color variable rendered');
+  const home = await http('/');
+  assert.ok(home.text.includes('hajz-footer') && home.text.includes('Creative Media') && home.text.includes('773201030'), 'Creative Media footer on home');
 });

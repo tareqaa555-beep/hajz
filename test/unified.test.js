@@ -409,10 +409,11 @@ test('join requests: public form, validation, central-only list, centered two-to
   assert.ok(home.text.includes('.cat-chev{position:absolute;left:50%;transform:translateX(-50%);'), 'category chevron centered below hint');
   assert.ok(home.text.includes('.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21;text-align:center}'), 'categories heading centered');
   assert.ok(home.text.includes('.sec-title{text-align:center}'), 'home section headings centered');
-  // Teal + orange Hajz gradient: decorative full blend, darkened stops for white text.
-  assert.ok(home.text.includes('--hajz-teal:#0F766E'), 'deep teal second color defined');
-  assert.ok(home.text.includes('--hajz-grad:linear-gradient(135deg,#0F766E,#FF8A3D 55%,#C2451E)'), 'teal-orange-coral decorative gradient defined');
-  assert.ok(home.text.includes('--hajz-grad-text:linear-gradient(135deg,#0B5E57,#B95418 55%,#C2451E)'), 'darkened text gradient defined for readable white text');
+  // Burgundy + purple Hajz gradient: decorative full blend, darkened stops for white text.
+  assert.ok(home.text.includes('--hajz-purple:#6D28D9'), 'purple second color defined');
+  assert.ok(home.text.includes('--hajz-grad:linear-gradient(135deg,#6D28D9,#B03A6B 55%,#7B1E3B)'), 'purple-to-burgundy decorative gradient defined');
+  assert.ok(home.text.includes('--hajz-grad-text:linear-gradient(135deg,#57142F,#7B1E3B 45%,#5B21B6)'), 'burgundy-to-deep-purple text gradient defined for readable white text');
+  assert.ok(home.text.includes('hajz-footer') && home.text.includes('Creative Media') && home.text.includes('773201030'), 'Creative Media footer at the bottom of the app');
   assert.ok(home.text.includes('class="slide-deco"') && home.text.includes('.slide-deco{'), 'banner watermark decoration present');
   assert.ok(home.text.includes('min-height:39px'), 'slider subtitle reserves two-line height');
   assert.ok(!home.text.includes('white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%'), 'old single-line ellipsis subtitle removed');
@@ -433,8 +434,8 @@ test('join requests: public form, validation, central-only list, centered two-to
   }
   assert.ok(!form.text.includes('value="barber"') && !form.text.includes('value="clinic"'), 'join form shows only new type codes');
   assert.ok(form.text.includes('تُستخدم فقط لمراجعة طلب الإضافة'), 'join privacy notice');
-  assert.ok(form.text.includes('--hajz-grad-text:linear-gradient(135deg,#0B5E57,#B95418 55%,#C2451E)'), 'join page uses teal-orange-coral text gradient');
-  assert.ok(form.text.includes('--hajz-teal:#0F766E'), 'join page defines the teal second color');
+  assert.ok(form.text.includes('--hajz-grad-text:linear-gradient(135deg,#57142F,#7B1E3B 45%,#5B21B6)'), 'join page uses burgundy-purple text gradient');
+  assert.ok(form.text.includes('--hajz-purple:#6D28D9'), 'join page defines the purple second color');
   assert.ok(form.text.includes('.primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);'), 'join submit button uses two-tone gradient');
 
   const beforeInvalid = readRequests().length;

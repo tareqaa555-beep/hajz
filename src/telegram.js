@@ -113,6 +113,18 @@ function createTelegramClient(options) {
     return data ? data.result : null;
   }
 
+  async function downloadFile(fileId) {
+    const info = await call('getFile', { file_id: fileId });
+    const filePath = info && info.file_path ? String(info.file_path) : '';
+    if (!filePath) throw new Error('telegram_file_missing');
+    const res = await fetchFn('https://api.telegram.org/file/bot' + token + '/' + filePath);
+    if (!res || !res.ok) throw new Error('telegram_file_download_failed');
+    const buffer = Buffer.from(await res.arrayBuffer());
+    const ext = (filePath.split('.').pop() || '').toLowerCase();
+    const mimeType = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext] || '';
+    return { buffer, filePath, mimeType, ext };
+  }
+
   async function getUpdates(offset, timeoutSeconds) {
     const payload = { offset: offset || 0, timeout: timeoutSeconds != null ? timeoutSeconds : 30, allowed_updates: ['message', 'callback_query'] };
     return call('getUpdates', payload);
@@ -128,7 +140,7 @@ function createTelegramClient(options) {
     return call('deleteWebhook', { drop_pending_updates: false });
   }
 
-  return { configured, tokenPresent: !!token, call, sendMessage, editMessageText, answerCallbackQuery, sendPhotoBuffer, getUpdates, setWebhook, deleteWebhook };
+  return { configured, tokenPresent: !!token, call, sendMessage, editMessageText, answerCallbackQuery, sendPhotoBuffer, getUpdates, setWebhook, deleteWebhook, downloadFile, getFile: (fileId) => call('getFile', { file_id: fileId }) };
 }
 
 function callbackButton(text, data) { return { text, callback_data: String(data).slice(0, 64) }; }

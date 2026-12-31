@@ -933,7 +933,7 @@
   }
 
   // ======================= DESIGN =======================
-  const COLORS = ['#C2451E', '#E4572E', '#e11d48', '#ea580c', '#ca8a04', '#16a34a', '#0f766e', '#0284c7', '#2563eb', '#111827'];
+  const COLORS = ['#7B1E3B', '#7C3AED', '#C2451E', '#E4572E', '#e11d48', '#ea580c', '#ca8a04', '#16a34a', '#0f766e', '#0284c7', '#2563eb', '#111827'];
   const themeMini = (th) => `<div class="tp tp-${th}" aria-hidden="true"><i class="h"></i><div class="rows"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div></div>`;
   function loadFontCss(fonts) {
     for (const f of fonts) {
@@ -949,7 +949,7 @@
   VIEWS.appearance = async (view) => {
     const s = state.data.settings;
     const opts = state.data.appearance;
-    const draft = { theme: s.theme || 'fresh', color: s.color, font: s.font || 'cairo', logo: s.logo, cover: s.cover };
+    const draft = { theme: s.theme || 'fresh', color: s.color, color2: s.color2 || '#7C3AED', font: s.font || 'cairo', logo: s.logo, cover: s.cover, announcement: s.announcement || '', showSearch: s.showSearch !== false, showSections: s.showSections !== false, showContact: s.showContact !== false };
     const KEYS = Object.keys(draft);
     loadFontCss(opts.fonts);
     const imgPick = (key, wide) => `<div class="img-pick"><div class="preview${wide ? ' wide' : ''}" id="${key}-prev"></div><div style="display:grid;gap:6px"><label class="btn sm line" style="cursor:pointer">${ic('upload')}${esc(T('uploadImage'))}<input type="file" accept="image/*" id="${key}-file" hidden></label><button type="button" class="btn sm ghost" id="${key}-rm">${ic('trash')}${esc(T('removeImage'))}</button></div></div>`;
@@ -960,7 +960,14 @@
           <div class="card"><h3>${ic('sparkles')}${esc(T('themeLabel'))}</h3>
             <div class="themes">${opts.themes.map((th) => `<button type="button" class="theme-card" data-theme="${th}">${themeMini(th)}<b>${esc(T(`theme_${th}`))}</b><span>${esc(T(`themeDesc_${th}`))}</span></button>`).join('')}</div></div>
           <div class="card"><h3>${ic('palette')}${esc(T('brandColor'))}</h3>
-            <div class="swatches" id="swatches">${COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label class="custom-color"><input type="color" id="color" value="${esc(draft.color)}"></label></div></div>
+            <div class="swatches" id="swatches">${COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label class="custom-color"><input type="color" id="color" value="${esc(draft.color)}"></label></div>
+            <div class="field" style="margin-top:10px"><span>اللون الثاني (للتدرج)</span>
+            <div class="swatches" id="swatches2">${COLORS.map((c) => `<button type="button" data-color2="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label class="custom-color"><input type="color" id="color2" value="${esc(draft.color2)}"></label></div></div></div>
+          <div class="card"><h3>${ic('eye')}${esc(T('appearance'))} — الإظهار في صفحة المكتب</h3>
+            <div class="field"><label><input type="checkbox" id="tog-search" ${draft.showSearch ? 'checked' : ''}> البحث في الخدمات</label></div>
+            <div class="field"><label><input type="checkbox" id="tog-sections" ${draft.showSections ? 'checked' : ''}> أقسام المعلومات (الفريق والساعات ونبذة)</label></div>
+            <div class="field"><label><input type="checkbox" id="tog-contact" ${draft.showContact ? 'checked' : ''}> أزرار التواصل (واتساب واتصال وخريطة)</label></div>
+            <div class="field" style="margin-top:10px"><span>شريط الإعلان</span><input type="text" id="announce" maxlength="200" value="${esc(draft.announcement)}" placeholder="مثال: توصيل مجاني داخل صنعاء"></div></div>
           <div class="card"><h3><span class="aa">Aa</span>${esc(T('font'))}</h3>
             <div class="fonts">${opts.fonts.map((f) => `<button type="button" class="font-card" data-font="${f.key}" style="font-family:${esc(f.stack)}"><span class="sample">Aa أب</span><small>${esc(f.label)}</small></button>`).join('')}</div></div>
           <div class="card"><h3>${ic('image')}${esc(T('logo'))} · ${esc(T('cover'))}</h3>
@@ -975,33 +982,42 @@
     const pv = $('#pv');
     const send = () => {
       const font = opts.fonts.find((f) => f.key === draft.font) || opts.fonts[0];
-      if (pv.contentWindow) pv.contentWindow.postMessage({ type: 'hajz-preview', theme: draft.theme, color: draft.color, fontStack: font.stack, fontHref: font.href, logo: draft.logo, cover: draft.cover }, location.origin);
+      if (pv.contentWindow) pv.contentWindow.postMessage({ type: 'hajz-preview', theme: draft.theme, color: draft.color, color2: draft.color2, fontStack: font.stack, fontHref: font.href, logo: draft.logo, cover: draft.cover }, location.origin);
     };
     const sync = () => {
       $$('.theme-card', view).forEach((b) => b.classList.toggle('active', b.dataset.theme === draft.theme));
       $$('.font-card', view).forEach((b) => b.classList.toggle('active', b.dataset.font === draft.font));
       $$('#swatches [data-color]', view).forEach((b) => b.classList.toggle('active', b.dataset.color.toLowerCase() === draft.color.toLowerCase()));
       $('#color').value = draft.color;
+      $$('#swatches2 [data-color2]', view).forEach((b) => b.classList.toggle('active', b.dataset.color2.toLowerCase() === (draft.color2 || '').toLowerCase()));
+      $('#color2').value = draft.color2;
       view.style.setProperty('--c', draft.color);
       $('#logo-prev').innerHTML = draft.logo ? `<img src="${esc(draft.logo)}" alt="">` : ic('store');
       $('#cover-prev').innerHTML = draft.cover ? `<img src="${esc(draft.cover)}" alt="">` : ic('image');
       $('#logo-rm').hidden = !draft.logo;
       $('#cover-rm').hidden = !draft.cover;
-      $('#unsaved').hidden = !KEYS.some((k) => (draft[k] || '') !== (s[k] || ''));
+      $('#unsaved').hidden = !KEYS.some((k) => draft[k] !== (k.startsWith('show') ? s[k] !== false : (s[k] || '')));
       send();
     };
     pv.addEventListener('load', send);
     view.onclick = (e) => {
       const th = e.target.closest('[data-theme]');
       const fo = e.target.closest('[data-font]');
+      const co2 = e.target.closest('[data-color2]');
       const co = e.target.closest('[data-color]');
       if (th) draft.theme = th.dataset.theme;
       else if (fo) draft.font = fo.dataset.font;
+      else if (co2) draft.color2 = co2.dataset.color2;
       else if (co) draft.color = co.dataset.color;
       else return;
       sync();
     };
     $('#color').addEventListener('input', (e) => { draft.color = e.target.value; sync(); });
+    $('#color2').addEventListener('input', (e) => { draft.color2 = e.target.value; sync(); });
+    $('#tog-search').addEventListener('change', (e) => { draft.showSearch = e.target.checked; sync(); });
+    $('#tog-sections').addEventListener('change', (e) => { draft.showSections = e.target.checked; sync(); });
+    $('#tog-contact').addEventListener('change', (e) => { draft.showContact = e.target.checked; sync(); });
+    $('#announce').addEventListener('input', (e) => { draft.announcement = e.target.value; sync(); });
     for (const [key, max] of [['logo', 512], ['cover', 1600]]) {
       $(`#${key}-file`).addEventListener('change', async (e) => {
         const f = e.target.files[0];

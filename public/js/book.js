@@ -342,6 +342,7 @@
       const d = e.data;
       if (d.theme) document.body.className = document.body.className.replace(/theme-\w+/, `theme-${d.theme}`);
       if (d.color) document.documentElement.style.setProperty('--brand', d.color);
+      if (d.color2) document.documentElement.style.setProperty('--brand2', d.color2);
       if (d.fontStack) document.documentElement.style.setProperty('--font', d.fontStack);
       if (d.fontHref) $('#font-css').href = d.fontHref;
       if ('logo' in d) $('#logo').innerHTML = d.logo ? `<img src="${esc(d.logo)}" alt="">` : `<span>${esc((shop.name || '?').charAt(0).toUpperCase())}</span>`;

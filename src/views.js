@@ -24,7 +24,8 @@ function inlineJson(data) {
     .replace(/\u2029/g, '\\u2029');
 }
 
-const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#C2451E');
+const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7B1E3B');
+const safeColor2 = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7C3AED');
 const safeUrl = (u) => (/^(https?:\/\/|\/uploads\/)/i.test(String(u || '').trim()) ? String(u).trim() : '');
 const withBase = (u, basePath = '') => { const s = safeUrl(u); if (!s || !basePath) return s; if (s.startsWith(`${basePath}/`)) return s; return s.startsWith('/uploads/') ? `${basePath}${s}` : s; };
 const initials = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
@@ -78,7 +79,7 @@ ${extra}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
 <link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}">
-<style id="vars">:root{--brand:${color};--font:${fontStack(s.font)}}</style>
+<style id="vars">:root{--brand:${color};--brand2:${safeColor2(s.color2)};--font:${fontStack(s.font)}}</style>
 </head>`;
 }
 
@@ -88,12 +89,13 @@ function shopHeader({ s, t, lang, now, languages, basePath = '' }) {
   const status = openStatus(s, t, lang, now);
   const digits = String(s.whatsapp || '').replace(/\D/g, '');
   const mapUrl = safeUrl(s.mapUrl);
+  const showContact = s.showContact !== false;
   const quick = [
-    digits && `<a class="qa wa" href="https://wa.me/${esc(digits)}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('whatsapp')}</a>`,
-    s.phone && `<a class="qa" href="tel:${esc(s.phone)}" aria-label="${esc(t.call)}">${icon('phone')}</a>`,
-    mapUrl && `<a class="qa" href="${esc(mapUrl)}" target="_blank" rel="noopener" aria-label="${esc(t.directions)}">${icon('pin')}</a>`,
-    s.instagram && `<a class="qa" href="${esc(socialUrl('instagram', s.instagram))}" target="_blank" rel="noopener" aria-label="Instagram">${icon('instagram')}</a>`,
-    s.tiktok && `<a class="qa" href="${esc(socialUrl('tiktok', s.tiktok))}" target="_blank" rel="noopener" aria-label="TikTok">${icon('tiktok')}</a>`,
+    showContact && digits && `<a class="qa wa" href="https://wa.me/${esc(digits)}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('whatsapp')}</a>`,
+    showContact && s.phone && `<a class="qa" href="tel:${esc(s.phone)}" aria-label="${esc(t.call)}">${icon('phone')}</a>`,
+    showContact && mapUrl && `<a class="qa" href="${esc(mapUrl)}" target="_blank" rel="noopener" aria-label="${esc(t.directions)}">${icon('pin')}</a>`,
+    showContact && s.instagram && `<a class="qa" href="${esc(socialUrl('instagram', s.instagram))}" target="_blank" rel="noopener" aria-label="Instagram">${icon('instagram')}</a>`,
+    showContact && s.tiktok && `<a class="qa" href="${esc(socialUrl('tiktok', s.tiktok))}" target="_blank" rel="noopener" aria-label="TikTok">${icon('tiktok')}</a>`,
     `<button class="qa" type="button" id="share" aria-label="${esc(t.share)}">${icon('share')}</button>`,
   ].filter(Boolean);
   const langMenu = languages.length > 1
@@ -120,16 +122,17 @@ function footer({ s, t, lang, team, basePath = '' }) {
     const name = new Intl.DateTimeFormat(lang, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + i)));
     return `<li><span>${esc(name)}</span><b>${d.open ? `${esc(B.timeLabel(A.toMin(d.from), lang))} – ${esc(B.timeLabel(A.toMin(d.to) % 1440, lang))}` : `<i>${esc(t.closedDay)}</i>`}</b></li>`;
   });
+  const showSections = s.showSections !== false;
   return `<footer class="footer">
-  ${team.length ? `<section class="info-card"><h3>${icon('users')}${esc(t.team)}</h3><div class="team">${team
+  ${showSections && team.length ? `<section class="info-card"><h3>${icon('users')}${esc(t.team)}</h3><div class="team">${team
     .map((m) => `<div class="member"><div class="avatar" style="--h:${hueFor(m.name)}">${withBase(m.photo, basePath) ? `<img src="${esc(withBase(m.photo, basePath))}" alt="">` : esc(initials(m.name))}</div><b>${esc(m.name)}</b>${m.title ? `<small>${esc(m.title)}</small>` : ''}</div>`)
     .join('')}</div></section>` : ''}
-  <section class="info-card">
+  ${showSections ? `<section class="info-card">
     <h3>${icon('clock')}${esc(t.hours)}</h3>
     <ul class="hours">${days.join('')}</ul>
     ${s.address ? `<p class="addr">${icon('pin')}${safeUrl(s.mapUrl) ? `<a href="${esc(safeUrl(s.mapUrl))}" target="_blank" rel="noopener">${esc(s.address)}</a>` : esc(s.address)}</p>` : ''}
-  </section>
-  ${s.about || s.policy ? `<section class="info-card">${s.about ? `<p>${esc(s.about)}</p>` : ''}${s.policy ? `<h3>${icon('file')}${esc(t.policy)}</h3><p class="muted">${esc(s.policy)}</p>` : ''}</section>` : ''}
+  </section>` : ''}
+  ${showSections && (s.about || s.policy) ? `<section class="info-card">${s.about ? `<p>${esc(s.about)}</p>` : ''}${s.policy ? `<h3>${icon('file')}${esc(t.policy)}</h3><p class="muted">${esc(s.policy)}</p>` : ''}</section>` : ''}
   ${powered(s, t)}
 </footer>`;
 }
@@ -210,6 +213,7 @@ function renderBookingPage({ settings: s, services, staff, lang, baseUrl, basePa
   })}
 <body class="theme-${theme}">
 ${shopHeader({ s, t, lang, now, languages, basePath })}
+${s.announcement ? `<div class="announce" role="note">${esc(s.announcement)}</div>` : ''}
 ${demo ? `<div class="notice demo" role="note">${icon('sparkles')}<span>${esc(t.demoBanner)}</span></div>` : ''}
 ${s.acceptingBookings ? '' : `<div class="notice closed" role="status">${icon('x-circle')}<span>${esc(t.closed)}</span></div>`}
 <main id="flow" class="flow">
@@ -221,6 +225,7 @@ ${s.acceptingBookings ? '' : `<div class="notice closed" role="status">${icon('x
   </ol>
   <section class="step" id="step-service">
     <h2>${esc(t.chooseService)}</h2>
+    ${s.showSearch !== false ? `<div class="search svc-search">${icon('search')}<input id="svc-search" type="search" inputmode="search" autocomplete="off" placeholder="${esc(lang === 'ar' ? 'ابحث عن خدمة...' : 'Search services...')}" aria-label="${esc(lang === 'ar' ? 'بحث في الخدمات' : 'Search services')}"></div>` : ''}
     <div class="svcs">${serviceCards || `<p class="empty">${esc(t.noServices)}</p>`}</div>
   </section>
   <section class="step" id="step-staff" hidden></section>
@@ -235,6 +240,7 @@ ${footer({ s, t, lang, team, basePath })}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>window.HAJZ=${inlineJson(clientData)};</script>
 <script src="${basePath}/js/book.js?v=${VERSION}" defer></script>
+<script>(function(){var i=document.getElementById('svc-search');if(!i)return;i.addEventListener('input',function(){var q=i.value.trim().toLowerCase();document.querySelectorAll('#step-service .svc').forEach(function(b){b.hidden=q!==''&&b.textContent.toLowerCase().indexOf(q)===-1;});});})();</script>
 </body>
 </html>`;
 }

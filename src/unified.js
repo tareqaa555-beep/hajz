@@ -480,6 +480,8 @@ function createUnifiedApp(o = {}) {
       services: services.slice(0, 2).map((x) => x.name),
       minPrice: (() => { const ps = services.map((x) => Number(x.price)).filter((n) => Number.isFinite(n) && n > 0); return ps.length ? Math.min(...ps) : null; })(),
       currency: s.currency || 'YER',
+      logo: (() => { const l = String(s.logo || ''); if (!l) return ''; return l.startsWith('/uploads/') ? `/e/${entity.slug}${l}` : (/^https?:\/\//i.test(l) ? l : ''); })(),
+      color: /^#[0-9a-f]{6}$/i.test(s.color || '') ? s.color : '',
       open: status.open,
       statusText: status.text,
     };
@@ -505,7 +507,7 @@ function createUnifiedApp(o = {}) {
       const search = `${v.name} ${v.address} ${v.typeLabel} ${v.services.join(' ')} ${v.tagline}`.toLowerCase();
       return `<article class="card" data-category="${esc(v.section.key)}" data-search="${esc(search)}" data-slug="${esc(v.slug)}" data-name="${esc(v.name)}" data-city="${esc(v.city || '')}" data-open="${v.open ? 'true' : 'false'}">
           <a class="card-link" href="${esc(v.url)}" aria-label="احجز عند ${esc(v.name)}">
-          <span class="avatar" style="--h:${hueFor(v.name)}">${esc(initials(v.name))}</span>
+          ${v.logo ? `<span class="avatar"><img src="${esc(v.logo)}" alt="" loading="lazy"></span>` : `<span class="avatar" style="--h:${hueFor(v.name)}${v.color ? `;background:${esc(v.color)}` : '' }">${esc(initials(v.name))}</span>`}
           <span class="card-main">
             <b>${esc(v.name)}${v.demo ? `<span class="demo-badge">تجريبي</span>` : ''}</b>
             <small class="type">${esc(v.typeLabel)}</small>
@@ -560,7 +562,7 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>حجز</title>
 <meta name="description" content="حجز — اختر الجهة واحجز موعدك">
-<meta name="theme-color" content="#C2451E">
+<meta name="theme-color" content="#7B1E3B">
 <link rel="icon" href="/img/icon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -569,35 +571,35 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
-*{box-sizing:border-box}:root{--hajz-teal:#0F766E;--hajz-grad:linear-gradient(135deg,#0F766E,#FF8A3D 55%,#C2451E);--hajz-grad-text:linear-gradient(135deg,#0B5E57,#B95418 55%,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
+*{box-sizing:border-box}:root{--hajz-purple:#6D28D9;--hajz-grad:linear-gradient(135deg,#6D28D9,#B03A6B 55%,#7B1E3B);--hajz-grad-text:linear-gradient(135deg,#57142F,#7B1E3B 45%,#5B21B6)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf7fa;color:#2b211c}
 .wrap{max-width:860px;margin:0 auto;padding:12px 16px calc(132px + env(safe-area-inset-bottom))}
-.topbar{position:sticky;top:0;z-index:50;height:60px;display:flex;align-items:center;gap:8px;padding:0 10px;margin:0 -4px 8px;border-radius:18px;background:rgba(250,246,242,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(90,45,20,.07);transition:box-shadow .2s ease}.topbar.scrolled{box-shadow:0 10px 26px rgba(90,45,20,.14)}.brand{display:flex;align-items:center;gap:8px;flex:0 0 auto}.brand-logo{width:38px;height:38px;border-radius:12px;display:block}.brand-name{font-size:20px;font-weight:800;line-height:1.1;white-space:nowrap;background:var(--hajz-grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}.header-search{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}.header-search .search-icon{inset-inline-start:12px;width:19px;height:19px}.header-search input{width:100%;font:inherit;font-size:16px;min-height:44px;padding:9px 12px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;color:#2b211c;padding-inline-start:38px;padding-inline-end:100px;box-shadow:0 4px 14px rgba(90,45,20,.05)}@media (prefers-reduced-motion: reduce){.topbar{transition:none!important}}
+.topbar{position:sticky;top:0;z-index:50;height:60px;display:flex;align-items:center;gap:8px;padding:0 10px;margin:0 -4px 8px;border-radius:18px;background:rgba(250,247,250,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(123,30,59,.07);transition:box-shadow .2s ease}.topbar.scrolled{box-shadow:0 10px 26px rgba(123,30,59,.14)}.brand{display:flex;align-items:center;gap:8px;flex:0 0 auto}.brand-logo{width:38px;height:38px;border-radius:12px;display:block}.brand-name{font-size:20px;font-weight:800;line-height:1.1;white-space:nowrap;background:var(--hajz-grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}.header-search{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}.header-search .search-icon{inset-inline-start:12px;width:19px;height:19px}.header-search input{width:100%;font:inherit;font-size:16px;min-height:44px;padding:9px 12px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;color:#2b211c;padding-inline-start:38px;padding-inline-end:100px;box-shadow:0 4px 14px rgba(123,30,59,.05)}@media (prefers-reduced-motion: reduce){.topbar{transition:none!important}}
 .controls{margin:6px 0 0;padding:2px 0 4px;border-radius:16px;background:rgba(255,255,255,.72);border:1.5px solid #f0e2d3}
-.search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#8a7768;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(90,45,20,.05)}.clear-search{position:absolute;inset-inline-end:48px;width:44px;height:44px;border-radius:999px;border:0;background:#fff1e5;color:#8a4a2b;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
+.search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#8a7768;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #e5d9cf;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(123,30,59,.05)}.clear-search{position:absolute;inset-inline-end:48px;width:44px;height:44px;border-radius:999px;border:0;background:#fff1e5;color:#8a4a2b;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
 .chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:2px 12px 4px;padding-inline:12px;scroll-padding-inline:12px;mask-image:linear-gradient(to left,#000 88%,transparent);-webkit-mask-image:linear-gradient(to left,#000 88%,transparent);scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
 .chip{scroll-snap-align:start;font:inherit;font-size:13px;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#5c4b41;border-radius:999px;padding:4px 12px;cursor:pointer;min-height:36px;flex:0 0 auto;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
-.chip.on{background:var(--hajz-grad-text);border-color:#C2451E;color:#fff}
-.dir-section{scroll-margin-top:76px}.cat-index{margin:14px 0 4px;scroll-margin-top:76px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21;text-align:center}.cat-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat-tile{position:relative;font:inherit;text-align:center;align-items:center;display:flex;flex-direction:column;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px 14px 26px;min-height:134px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(90,45,20,.06);transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}.cat-tile:active{transform:scale(.98)}.cat-tile.on{border-color:#C2451E;background:#fff5ee;box-shadow:0 10px 24px rgba(194,69,30,.16)}.cat-ic{width:46px;height:46px;border-radius:14px;background:#fff1e5;color:#C2451E;display:grid;place-items:center;margin-inline:auto;margin-bottom:8px}.cat-ic svg{width:24px;height:24px}.cat-tile.on .cat-ic{background:var(--hajz-grad);color:#fff}.cat-name{width:100%;text-align:center;font-size:16.5px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-count{width:100%;text-align:center;color:#C2451E;font-size:12.5px;font-weight:800;margin-top:1px}.cat-hint{width:100%;text-align:center;color:#8a7768;font-size:12.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-chev{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;font-size:20px;line-height:1;color:#C2451E;font-weight:800}.cat-pick{position:absolute;top:10px;inset-inline-end:10px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;line-height:1.4}.cat-pick[hidden]{display:none}@media(max-width:359px){.cat-list{grid-template-columns:1fr}}.dir-section h2{margin:30px 0 12px;font-size:20px;text-align:center}.sec-title{text-align:center}.sec-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(194,69,30,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
+.chip.on{background:var(--hajz-grad-text);border-color:#7B1E3B;color:#fff}
+.dir-section{scroll-margin-top:76px}.cat-index{margin:14px 0 4px;scroll-margin-top:76px}.cat-title{font-size:20px;margin:18px 0 10px;color:#3a2a21;text-align:center}.cat-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat-tile{position:relative;font:inherit;text-align:center;align-items:center;display:flex;flex-direction:column;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px 14px 26px;min-height:134px;cursor:pointer;color:#3a2a21;box-shadow:0 6px 18px rgba(123,30,59,.06);transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}.cat-tile:active{transform:scale(.98)}.cat-tile.on{border-color:#7B1E3B;background:#fff5ee;box-shadow:0 10px 24px rgba(123,30,59,.16)}.cat-ic{width:46px;height:46px;border-radius:14px;background:#fff1e5;color:#7B1E3B;display:grid;place-items:center;margin-inline:auto;margin-bottom:8px}.cat-ic svg{width:24px;height:24px}.cat-tile.on .cat-ic{background:var(--hajz-grad);color:#fff}.cat-name{width:100%;text-align:center;font-size:16.5px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-count{width:100%;text-align:center;color:#7B1E3B;font-size:12.5px;font-weight:800;margin-top:1px}.cat-hint{width:100%;text-align:center;color:#8a7768;font-size:12.5px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cat-chev{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;font-size:20px;line-height:1;color:#7B1E3B;font-weight:800}.cat-pick{position:absolute;top:10px;inset-inline-end:10px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;line-height:1.4}.cat-pick[hidden]{display:none}@media(max-width:359px){.cat-list{grid-template-columns:1fr}}.dir-section h2{margin:30px 0 12px;font-size:20px;text-align:center}.sec-title{text-align:center}.sec-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--hajz-grad-text);color:#fff;border-radius:999px;padding:8px 18px;padding-inline-end:10px;font-weight:800;box-shadow:0 8px 18px rgba(123,30,59,.25)}.sec-count{background:rgba(255,255,255,.24);border-radius:999px;min-width:26px;text-align:center;padding:1px 8px;font-size:14px}
 .cards{display:grid;gap:10px}
 @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
-.card{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px;color:inherit;box-shadow:0 6px 20px rgba(90,45,20,.06);transition:transform .15s ease,box-shadow .15s ease}
+.card{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:16px;color:inherit;box-shadow:0 6px 20px rgba(123,30,59,.06);transition:transform .15s ease,box-shadow .15s ease}
 .card:active{transform:scale(.99)}
 .card-link{display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-decoration:none;color:inherit}
-.avatar{flex:0 0 auto;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:25px;font-weight:800;color:#fff;background:hsl(var(--h) 62% 52%);box-shadow:inset 0 -8px 16px rgba(0,0,0,.08)}
+.avatar{flex:0 0 auto;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:25px;font-weight:800;color:#fff;background:hsl(var(--h) 62% 52%);box-shadow:inset 0 -8px 16px rgba(0,0,0,.08);overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .card-main{display:flex;flex-direction:column;gap:1px;min-width:0}.card-main b{font-size:17px}
-.card-main small{color:#8a7768;font-size:13px}.card-main .type{color:#C2451E;font-weight:700}.card-main .go{color:#C2451E;font-weight:800}
+.card-main small{color:#8a7768;font-size:13px}.card-main .type{color:#7B1E3B;font-weight:700}.card-main .go{color:#7B1E3B;font-weight:800}
 .status-badge{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:800;margin-top:5px}.status-badge i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}.status-badge.open{background:#e7f6ee;color:#146c43}.status-badge.closed{background:#fdf0e0;color:#8f5600}.svc-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.svc-chip{background:#faf1e8;border:1px solid #ecdcc9;border-radius:999px;padding:2px 11px;font-size:12.5px;font-weight:700;color:#6b5546}.demo-badge{display:inline-block;background:#ffd23f;color:#2b211c;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:800;margin-inline-start:6px;vertical-align:2px}
 .side-actions{display:flex;flex-direction:column;align-items:center;gap:8px;margin-inline-start:auto}
 .fav-btn{width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#b39a86;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
-.fav-btn.on{background:#fff1e5;border-color:#C2451E;color:#C2451E}
+.fav-btn.on{background:#fff1e5;border-color:#7B1E3B;color:#7B1E3B}
 .chev{font-size:24px;color:#c9b3a2;line-height:1}
-.share-btn{width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E;font-size:19px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.share-btn{width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#7B1E3B;font-size:19px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .city-chips{padding-top:6px;flex-wrap:wrap;overflow-x:visible;overflow-y:visible;mask-image:none;-webkit-mask-image:none}
 .open-chip{border-style:dashed}
 .share-row{display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px 2px}
-.share-dir-btn,.install-btn{font:inherit;font-weight:800;border-radius:999px;min-height:44px;padding:9px 18px;cursor:pointer;border:1.5px solid #C2451E}
-.share-dir-btn{background:var(--hajz-grad-text);color:#fff;border-color:#C2451E}
-.install-btn{background:#fff;color:#C2451E}
+.share-dir-btn,.install-btn{font:inherit;font-weight:800;border-radius:999px;min-height:44px;padding:9px 18px;cursor:pointer;border:1.5px solid #7B1E3B}
+.share-dir-btn{background:var(--hajz-grad-text);color:#fff;border-color:#7B1E3B}
+.install-btn{background:#fff;color:#7B1E3B}
 .install-hint{margin:6px 6px 0;color:#7a6a61;font-size:13px;line-height:1.7}
 .share-overlay{position:fixed;inset:0;z-index:90;background:rgba(43,33,28,.45);display:grid;place-items:end center;padding:12px}
 .share-overlay[hidden]{display:none}
@@ -608,7 +610,7 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 .share-qr-box svg{width:170px;height:170px;max-width:70vw}
 .share-hint{color:#8a7768;font-size:13px;line-height:1.8;margin:4px 0 12px}
 .share-link-label{display:grid;gap:6px;text-align:start;font-weight:700;font-size:14px;color:#3a2a21}
-.share-link-label input{font:inherit;font-size:14px;padding:11px 12px;border:1.5px solid #e5d9cf;border-radius:12px;background:#faf6f2;width:100%}
+.share-link-label input{font:inherit;font-size:14px;padding:11px 12px;border:1.5px solid #e5d9cf;border-radius:12px;background:#faf7fa;width:100%}
 .share-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:center;align-items:center}
 .share-wa{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 20px;min-height:48px;text-decoration:none}
 .share-status{color:#146c43;font-weight:700;min-height:24px;margin:8px 0 0}
@@ -620,31 +622,31 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 .primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 20px;cursor:pointer;min-height:48px}
 .saved-list{display:grid;gap:10px}
 .saved-item{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #eee0d3;border-radius:16px;padding:12px 14px}
-.saved-item a{flex:1;min-width:0;color:#C2451E;font-weight:800;text-decoration:none;overflow-wrap:anywhere}
+.saved-item a{flex:1;min-width:0;color:#7B1E3B;font-weight:800;text-decoration:none;overflow-wrap:anywhere}
 .remove-btn{font:inherit;font-weight:700;border:1.5px solid #e5d9cf;background:#fff;color:#8a3b12;border-radius:999px;padding:8px 14px;cursor:pointer}
 .error{color:#b3261e;font-weight:700}
-.empty{text-align:center;color:#8a7768;padding:34px 18px}.empty-icon{display:grid;place-items:center;color:#C2451E;margin-bottom:12px}.empty-icon svg{width:38px;height:38px}.empty-action{margin-top:14px;font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:10px 22px;min-height:44px;cursor:pointer}
-.join-cta{margin:26px 0 4px;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 6px 20px rgba(90,45,20,.06)}
+.empty{text-align:center;color:#8a7768;padding:34px 18px}.empty-icon{display:grid;place-items:center;color:#7B1E3B;margin-bottom:12px}.empty-icon svg{width:38px;height:38px}.empty-action{margin-top:14px;font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:10px 22px;min-height:44px;cursor:pointer}
+.join-cta{margin:26px 0 4px;background:#fff;border:1.5px solid #f0e2d3;border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 6px 20px rgba(123,30,59,.06)}
 .join-cta h2{margin:0 0 8px;font-size:20px;color:#3a2a21}
 .join-cta p{margin:0 auto 16px;color:#7a6a61;line-height:1.8;max-width:520px}
-.join-btn{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 26px;min-height:48px;text-decoration:none;box-shadow:0 8px 18px rgba(194,69,30,.25)}
-footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{color:#C2451E}
-.bottom-nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:560px;margin-inline:auto;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid #f0e2d3;border-radius:28px;box-shadow:0 16px 36px rgba(90,45,20,.18);padding:8px}
+.join-btn{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 26px;min-height:48px;text-decoration:none;box-shadow:0 8px 18px rgba(123,30,59,.25)}
+footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{color:#7B1E3B}.hajz-footer{margin-top:30px;border-radius:22px;padding:22px 18px;text-align:center;color:#fff;background:linear-gradient(135deg,#57142F,#7B1E3B 45%,#5B21B6);box-shadow:0 12px 28px rgba(123,30,59,.28)}.hajz-footer-brand{font-size:20px;font-weight:800;letter-spacing:.02em}.hajz-footer-sub{font-size:13px;opacity:.85;margin-top:2px}.hajz-footer-phone{display:inline-block;margin-top:10px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.45);color:#fff;font-weight:800;text-decoration:none;border-radius:999px;padding:8px 20px;min-height:44px;line-height:28px}.hajz-footer-phone:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.bottom-nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:560px;margin-inline:auto;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid #f0e2d3;border-radius:28px;box-shadow:0 16px 36px rgba(123,30,59,.18);padding:8px}
 .bottom-nav button{font:inherit;font-size:12px;font-weight:800;color:#7a6a61;background:transparent;border:0;border-radius:20px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;white-space:nowrap;transition:background .15s ease,color .15s ease}
 .bottom-nav button svg{width:23px;height:23px}
-.bottom-nav button.on{color:#fff;background:var(--hajz-grad-text);box-shadow:0 8px 18px rgba(194,69,30,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
+.bottom-nav button.on{color:#fff;background:var(--hajz-grad-text);box-shadow:0 8px 18px rgba(123,30,59,.35)}.fav-count{position:absolute;top:5px;inset-inline-end:8px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#ffd23f;color:#2b211c;font-size:11px;font-weight:800;display:grid;place-items:center}.fav-count[hidden]{display:none}
 .bottom-nav button:focus-visible,.fav-btn:focus-visible,.chip:focus-visible,.cat-tile:focus-visible,.primary:focus-visible,.remove-btn:focus-visible,.clear-search:focus-visible,.join-btn:focus-visible,.empty-action:focus-visible,.search input:focus-visible{outline:3px solid #ffd23f;box-shadow:0 0 0 6px rgba(43,33,28,.85);outline-offset:2px}@media (prefers-reduced-motion: reduce){.card,.bottom-nav button,.chip,.fav-btn,.cat-tile{transition:none!important}.card:active,.cat-tile:active{transform:none!important}}
-.search-share{position:absolute;inset-inline-end:0;width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E;font-size:18px;cursor:pointer;display:grid;place-items:center}
-.stats-strip{display:flex;gap:6px;margin:6px 0 0;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.stats-strip::-webkit-scrollbar{display:none}.stat{flex:0 0 auto;font:inherit;min-height:38px;border:1.5px solid #f0e2d3;background:#fff;border-radius:999px;color:#3a2a21;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 12px;white-space:nowrap}.stat b{font-size:15px;line-height:1.1;color:#0F766E}.stat span{font-size:12.5px;font-weight:700;color:#8a7768}.stat.on{background:var(--hajz-grad-text);border-color:#0F766E;color:#fff}.stat.on b,.stat.on span{color:#fff}.stat:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
-.slider-unit{position:relative;height:160px;border-radius:22px;overflow:hidden;margin:8px 0 0;background:var(--hajz-grad-text);color:#fff;box-shadow:0 10px 24px rgba(194,69,30,.18)}
-.slider-unit[data-slider="ads"]{height:140px;background:linear-gradient(135deg,#B95418,#C2451E 55%,#0B5E57)}
+.search-share{position:absolute;inset-inline-end:0;width:44px;height:44px;border-radius:999px;border:1.5px solid #e5d9cf;background:#fff;color:#7B1E3B;font-size:18px;cursor:pointer;display:grid;place-items:center}
+.stats-strip{display:flex;gap:6px;margin:6px 0 0;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.stats-strip::-webkit-scrollbar{display:none}.stat{flex:0 0 auto;font:inherit;min-height:38px;border:1.5px solid #f0e2d3;background:#fff;border-radius:999px;color:#3a2a21;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 12px;white-space:nowrap}.stat b{font-size:15px;line-height:1.1;color:#6D28D9}.stat span{font-size:12.5px;font-weight:700;color:#8a7768}.stat.on{background:var(--hajz-grad-text);border-color:#6D28D9;color:#fff}.stat.on b,.stat.on span{color:#fff}.stat:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.slider-unit{position:relative;height:160px;border-radius:22px;overflow:hidden;margin:8px 0 0;background:var(--hajz-grad-text);color:#fff;box-shadow:0 10px 24px rgba(123,30,59,.18)}
+.slider-unit[data-slider="ads"]{height:140px;background:linear-gradient(135deg,#93275C,#7B1E3B 55%,#57142F)}
 .slider-track{position:absolute;inset:0}
 .slide{position:absolute;inset:0;padding:14px 18px 22px;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s;pointer-events:none;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.slide-text{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 .slide.on{opacity:1;visibility:visible;pointer-events:auto}.slide::before{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.13);top:-100px;inset-inline-end:-46px}.slide::after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(15,118,110,.28);bottom:-70px;inset-inline-start:-36px}.slide-deco{position:absolute;inset-inline-end:-12px;bottom:-18px;width:124px;height:124px;opacity:.16;transform:rotate(-8deg);pointer-events:none;z-index:0}.slide-deco svg{width:100%;height:100%}.slide-text{position:relative;z-index:1}.slide-cta{position:relative;z-index:1}
 .slide-badge{align-self:flex-start;flex:0 0 auto;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:1px 10px;font-size:11px;font-weight:800;line-height:1.6;margin-bottom:4px}
 .slide-title{font-size:20px;font-weight:800;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .slide-sub{font-size:13px;font-weight:600;opacity:.95;line-height:1.5;min-height:39px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
-.slide-cta{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font:inherit;font-weight:800;font-size:14px;color:#C2451E;background:#fff;border:0;border-radius:999px;padding:8px 18px;min-height:40px;text-decoration:none;cursor:pointer}
+.slide-cta{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font:inherit;font-weight:800;font-size:14px;color:#7B1E3B;background:#fff;border:0;border-radius:999px;padding:8px 18px;min-height:40px;text-decoration:none;cursor:pointer}
 .slide-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;pointer-events:none}
 .slider-dots{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
 .slider-dot{width:9px;height:9px;border-radius:999px;border:0;background:rgba(255,255,255,.55);cursor:pointer;padding:0;min-width:9px;min-height:9px}
@@ -655,7 +657,7 @@ footer{text-align:center;color:#a08b7c;font-size:13px;margin-top:36px}footer a{c
 .result-bar[hidden]{display:none}
 .result-show-all{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:8px 18px;min-height:40px;cursor:pointer;flex:0 0 auto}
 .home-footer-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:20px 0 0}
-.mini-action{font:inherit;font-weight:800;font-size:14px;border-radius:999px;min-height:44px;padding:8px 18px;cursor:pointer;border:1.5px solid #e5d9cf;background:#fff;color:#C2451E}
+.mini-action{font:inherit;font-weight:800;font-size:14px;border-radius:999px;min-height:44px;padding:8px 18px;cursor:pointer;border:1.5px solid #e5d9cf;background:#fff;color:#7B1E3B}
 .mini-action[hidden]{display:none}
 .from-price{color:#8a7768;font-weight:700}
 [data-home-only][hidden]{display:none!important}
@@ -737,7 +739,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 <p class="share-status" id="share-status" role="status"></p>
 </div>
 </div>
-<footer>نظام حجز مجاني ومفتوح المصدر بواسطة <a href="https://github.com/tareqaa555-beep/hajz" target="_blank" rel="noopener">Hajz</a></footer>
+<footer class="hajz-footer"><div class="hajz-footer-brand">Creative Media</div><div class="hajz-footer-sub">كريتيف ميديا — تطوير وتسويق</div><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">773201030</a></footer>
 </div>
 <nav class="bottom-nav" aria-label="التنقل السفلي">
 <button type="button" data-tab="home" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button>
@@ -1202,31 +1204,31 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>طلب إضافة جهة — حجز</title>
 <meta name="description" content="اطلب إضافة جهتك إلى دليل حجز">
-<meta name="theme-color" content="#C2451E">
+<meta name="theme-color" content="#7B1E3B">
 <link rel="icon" href="/img/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
-*{box-sizing:border-box}:root{--hajz-teal:#0F766E;--hajz-grad:linear-gradient(135deg,#0F766E,#FF8A3D 55%,#C2451E);--hajz-grad-text:linear-gradient(135deg,#0B5E57,#B95418 55%,#C2451E)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf6f2;color:#2b211c}
+*{box-sizing:border-box}:root{--hajz-purple:#6D28D9;--hajz-grad:linear-gradient(135deg,#6D28D9,#B03A6B 55%,#7B1E3B);--hajz-grad-text:linear-gradient(135deg,#57142F,#7B1E3B 45%,#5B21B6)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#faf7fa;color:#2b211c}
 .wrap{max-width:640px;margin:0 auto;padding:14px 16px calc(36px + env(safe-area-inset-bottom))}
 .topbar{display:flex;align-items:center;gap:10px;padding:6px 2px 14px}
 .brand-logo{width:40px;height:40px}
 .brand-name{font-size:22px;font-weight:800;background:var(--hajz-grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}
-.card{background:#fff;border:1.5px solid #f0e2d3;border-radius:24px;padding:24px 18px;box-shadow:0 6px 20px rgba(90,45,20,.06);text-align:center}
+.card{background:#fff;border:1.5px solid #f0e2d3;border-radius:24px;padding:24px 18px;box-shadow:0 6px 20px rgba(123,30,59,.06);text-align:center}
 h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
 .note{color:#7a6a61;line-height:1.9;margin:0 0 14px}
 .join-form{display:grid;gap:14px;text-align:start;margin-top:8px}
 .join-form label{display:grid;gap:6px;font-weight:700;font-size:14px;color:#3a2a21}
 .join-form input,.join-form select,.join-form textarea{width:100%;font:inherit;font-size:16px;padding:13px 16px;border:1.5px solid #e5d9cf;border-radius:14px;background:#fff;color:#2b211c}
 .join-form textarea{resize:vertical;line-height:1.7}
-.join-form input:focus,.join-form select:focus,.join-form textarea:focus{outline:3px solid #ffd23f;outline-offset:2px;border-color:#C2451E}
+.join-form input:focus,.join-form select:focus,.join-form textarea:focus{outline:3px solid #ffd23f;outline-offset:2px;border-color:#7B1E3B}
 .primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:13px 24px;cursor:pointer;min-height:52px;width:100%}
 .primary:focus-visible,.back-link:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
 .privacy{margin:0;color:#8a7768;font-size:13px;line-height:1.8;background:#faf1e8;border-radius:14px;padding:10px 14px}
 .error{color:#b3261e;font-weight:700;background:#fdecea;border-radius:14px;padding:11px 14px;line-height:1.7}
 .success-icon{width:64px;height:64px;margin:6px auto 10px;border-radius:999px;background:#e7f6ee;color:#146c43;display:grid;place-items:center;font-size:34px;font-weight:800}
-.back-link{color:#C2451E;font-weight:800;text-decoration:none;display:inline-block;padding:10px}
+.back-link{color:#7B1E3B;font-weight:800;text-decoration:none;display:inline-block;padding:10px}
 </style>
 </head>
 <body><div class="wrap">
@@ -1237,7 +1239,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   }
 
   function simplePage(title, bodyHtml) {
-    return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="/img/icon.svg"><style>body{margin:0;font-family:system-ui,sans-serif;background:#faf6f2;color:#3a2a21;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px}h1{font-size:22px}a{color:#C2451E;font-weight:700}</style></head><body><div>${bodyHtml}</div></body></html>`;
+    return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="/img/icon.svg"><style>body{margin:0;font-family:system-ui,sans-serif;background:#faf7fa;color:#3a2a21;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px}h1{font-size:22px}a{color:#7B1E3B;font-weight:700}</style></head><body><div>${bodyHtml}</div></body></html>`;
   }
 
   function findByToken(token) {
@@ -1307,7 +1309,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     scope: '/',
     display: 'standalone',
     background_color: '#ffffff',
-    theme_color: '#C2451E',
+    theme_color: '#7B1E3B',
     icons: [
       { src: '/img/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/img/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -1401,11 +1403,81 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   }
   const telegramState = readTelegramState();
   if (!telegramState.conversations || typeof telegramState.conversations !== 'object') telegramState.conversations = {};
+  if (!telegramState.referrals || typeof telegramState.referrals !== 'object') telegramState.referrals = { byUser: {}, byCode: {} };
+  if (!telegramState.referrals.byUser || typeof telegramState.referrals.byUser !== 'object') telegramState.referrals.byUser = {};
+  if (!telegramState.referrals.byCode || typeof telegramState.referrals.byCode !== 'object') telegramState.referrals.byCode = {};
   if (!Number.isInteger(telegramState.offset)) telegramState.offset = 0;
   const saveTelegramState = () => { try { writeJsonAtomic(telegramStateFile, telegramState); } catch { /* best effort */ } };
   const convKey = (chatId, userId) => `${chatId}:${userId}`;
   const getConv = (key) => telegramState.conversations[key] || null;
   const setConv = (key, value) => { if (value) telegramState.conversations[key] = value; else delete telegramState.conversations[key]; saveTelegramState(); };
+  // ---------- referral + points (50 points per approved office referral) ----------
+  const REFERRAL_POINTS = 50;
+  const botUsername = String(o.telegramBotUsername !== undefined ? (o.telegramBotUsername || '') : (process.env.TELEGRAM_BOT_USERNAME || 'Hajzye_bot')).replace(/^@/, '');
+  function referralRecord(userId) {
+    const id = String(userId || '');
+    if (!id) return null;
+    const byUser = telegramState.referrals.byUser;
+    const byCode = telegramState.referrals.byCode;
+    let rec = byUser[id];
+    if (!rec) {
+      let code = '';
+      do { code = 'R' + crypto.randomBytes(4).toString('hex').toUpperCase(); } while (byCode[code]);
+      rec = { code, points: 0, count: 0, referredBy: '', referralAwarded: false, referredUsers: [] };
+      byUser[id] = rec;
+      byCode[code] = id;
+      saveTelegramState();
+    }
+    if (!rec.code) { rec.code = 'R' + crypto.randomBytes(4).toString('hex').toUpperCase(); byCode[rec.code] = id; }
+    if (!Array.isArray(rec.referredUsers)) rec.referredUsers = [];
+    return rec;
+  }
+  function recordReferralFromStart(userId, code) {
+    const id = String(userId || '');
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (!id || !/^R[0-9A-F]{6,}$/.test(cleanCode)) return false;
+    const referrerId = String(telegramState.referrals.byCode[cleanCode] || '');
+    if (!referrerId || referrerId === id) return false;
+    const rec = referralRecord(id);
+    if (!rec || rec.referredBy) return false;
+    rec.referredBy = referrerId;
+    saveTelegramState();
+    return true;
+  }
+  function awardReferralForOwner(ownerTelegramId) {
+    const ownerId = String(ownerTelegramId || '');
+    if (!ownerId) return false;
+    const referred = telegramState.referrals.byUser[ownerId];
+    if (!referred || !referred.referredBy || referred.referralAwarded) return false;
+    const referrerId = String(referred.referredBy);
+    const referrer = referralRecord(referrerId);
+    if (!referrer) return false;
+    referred.referralAwarded = true;
+    referred.referralAwardedAt = new Date(subNowMs()).toISOString();
+    referrer.points = (Number(referrer.points) || 0) + REFERRAL_POINTS;
+    referrer.count = (Number(referrer.count) || 0) + 1;
+    if (!referrer.referredUsers.includes(ownerId)) referrer.referredUsers.push(ownerId);
+    saveTelegramState();
+    try { botSend(referrerId, `عندك إحالة جديدة معتمدة في حجز 🎁\nأضيفت لك ${REFERRAL_POINTS} نقطة.\nنقاطك الآن: ${referrer.points} نقطة · إحالات معتمدة: ${referrer.count}`, { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('نقاطي والإحالة', 'referral_panel')]]) }); } catch { /* best effort */ }
+    return true;
+  }
+  async function sendReferralPanel(update) {
+    const user = updateUser(update);
+    const rec = referralRecord(user.id);
+    const link = botUsername ? `https://t.me/${botUsername}?start=${rec.code}` : '';
+    const lines = [
+      'نقاطي والإحالة في حجز 🎁',
+      `نقاطك: ${Number(rec.points) || 0} نقطة`,
+      `إحالات معتمدة: ${Number(rec.count) || 0}`,
+      `كود إحالتك: ${rec.code}`,
+    ];
+    if (link) lines.push(`رابط إحالتك: ${link}`);
+    lines.push(`كل إحالة معتمدة = ${REFERRAL_POINTS} نقطة. تُحتسب النقاط عند اعتماد مكتب جديد سجّل عبر رابطك.`);
+    const rows = [];
+    if (ownerEntityFor(user.id, user.id)) rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
+    rows.push([tg.callbackButton('الرئيسية', 'customer_home')]);
+    return botReply(update, lines.join('\n'), { replyMarkup: tg.inlineKeyboard(rows) });
+  }
   const botEnabled = () => !!telegramToken || hasCustomTelegramClient || !!(telegramClient && telegramClient.configured);
   const updateUser = (u) => (u && u.message && u.message.from) || (u && u.callback_query && u.callback_query.from) || {};
   const updateChatId = (u) => {
@@ -1472,6 +1544,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     const home = homeAbs();
     if (canWebApp(home)) rows.push([tg.webAppButton('احجز الآن', home)]);
     rows.push([tg.callbackButton('حجوزاتي', 'customer_bookings'), tg.callbackButton('الأقسام', 'customer_sections')]);
+    rows.push([tg.callbackButton('نقاطي والإحالة 🎁', 'referral_panel')]);
     if (ownerEntityFor(userId, userId)) rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
     rows.push([tg.callbackButton('سجل مكتبك في حجز', 'register_office')]);
     if (isSupervisor(userId)) rows.push([tg.callbackButton('لوحة المشرف', 'sup_menu')]);
@@ -1532,6 +1605,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     if (canWebApp(admin)) rows.push([tg.webAppButton('لوحة الحجز الكاملة', admin)]);
     rows.push([tg.callbackButton('خدماتي', 'owner_services'), tg.callbackButton('خدمة جديدة', 'owner_add_service')]);
     rows.push([tg.callbackButton('آخر الحجوزات', 'owner_bookings'), tg.callbackButton('إعدادات المكتب', 'owner_settings')]);
+    rows.push([tg.callbackButton('تخصيص المكتب 🎨', 'owner_custom'), tg.callbackButton('الإحالة والنقاط 🎁', 'referral_panel')]);
     rows.push([tg.callbackButton('رابط المكتب و QR', 'owner_app'), tg.callbackButton('الاشتراك', 'owner_subscription')]);
     rows.push([tg.callbackButton('الرئيسية', 'customer_home')]);
     return tg.inlineKeyboard(rows);
@@ -1612,6 +1686,79 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     notifySupervisorsNewRequest(item);
     return botReply(update, `تم استلام طلب مكتبك «${item.businessName}» وهو بانتظار اعتماد المشرف.\nرابط تطبيق مكتبك المستقل بيجهز: ${absUrl(null, '/m/' + item.publicCode)}\nما يظهر للزبائن إلا بعد الاعتماد.`, { replyMarkup: mainKeyboard(user.id) });
   }
+  const COLOR_PRESETS = [
+    { label: 'العنابي والبنفسجي', color: '#7B1E3B', color2: '#7C3AED' },
+    { label: 'الأزرق', color: '#1D4ED8', color2: '#0284C7' },
+    { label: 'الأخضر', color: '#15803D', color2: '#16A34A' },
+    { label: 'الأسود والذهبي', color: '#111827', color2: '#CA8A04' },
+    { label: 'الوردي', color: '#BE185D', color2: '#EC4899' },
+    { label: 'البرتقالي القديم', color: '#C2451E', color2: '#E4572E' },
+  ];
+  function onOff(v) { return v === false ? 'مخفي' : 'مفعّل ✓'; }
+  function sendOwnerCustom(update, entity, store) {
+    const s = store.settings;
+    const rows = [
+      [tg.callbackButton('تغيير الشعار 🖼', 'cust_logo'), tg.callbackButton('تغيير الصورة', 'cust_cover')],
+      [tg.callbackButton('حذف الشعار 🗑', 'cust_del_logo'), tg.callbackButton('حذف الصورة 🗑', 'cust_del_cover')],
+      [tg.callbackButton('ألوان المكتب 🎨', 'cust_colors'), tg.callbackButton('شريط الإعلان 📣', 'cust_announce')],
+      [tg.callbackButton(`البحث: ${onOff(s.showSearch)}`, 'cust_tog_search'), tg.callbackButton(`الأقسام: ${onOff(s.showSections)}`, 'cust_tog_sections')],
+      [tg.callbackButton(`الاتصال: ${onOff(s.showContact)}`, 'cust_tog_contact')],
+      [tg.callbackButton('استعادة الافتراضي ♻️', 'cust_restore'), tg.callbackButton('إعدادات المكتب', 'owner_settings')],
+      [tg.callbackButton('مكتبي', 'owner_panel')],
+    ];
+    return botReply(update, `تخصيص المكتب\nالشعار: ${s.logo ? 'موجود ✓' : 'غير موجود'}\nالصورة (الغلاف): ${s.cover ? 'موجودة ✓' : 'غير موجودة'}\nالألوان: الأساسي ${s.color || '#7B1E3B'} · الثاني ${s.color2 || '#7C3AED'}\nشريط الإعلان: ${s.announcement || 'فارغ'}\nالبحث في الخدمات: ${onOff(s.showSearch)}\nأقسام المعلومات: ${onOff(s.showSections)}\nأزرار الاتصال: ${onOff(s.showContact)}\n\nأرسل صورة بعد اختيار تغيير الشعار أو الصورة وبتتحدث فورا في صفحة مكتبك.`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  function sendOwnerColors(update, entity, store) {
+    const s = store.settings;
+    const rows = COLOR_PRESETS.map((pr, i) => [tg.callbackButton(`${pr.label} · ${pr.color}/${pr.color2}`, 'cust_color_' + i)]);
+    rows.push([tg.callbackButton('لون مخصص برقم (#RRGGBB)', 'cust_color_custom')]);
+    rows.push([tg.callbackButton('رجوع للتخصيص', 'cust_back')]);
+    return botReply(update, `ألوان المكتب 🎨\nالحالية: الأساسي ${s.color || ''} · الثاني ${s.color2 || ''}\nاختر مزيج جاهز أو اكتب لونك.`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function handleOwnerPhoto(update) {
+    const user = updateUser(update);
+    const chatId = updateChatId(update);
+    const key = convKey(chatId, user.id);
+    const entity = ownerEntityFor(user.id, chatId);
+    if (!entity) return botReply(update, 'حسابك هذا غير مربوط بمكتب معتمد في حجز بعد.', { replyMarkup: mainKeyboard(user.id) });
+    const conv = getConv(key);
+    if (!conv || conv.kind !== 'owner_photo' || !['logo', 'cover'].includes(conv.field)) {
+      return botReply(update, 'اختر أولا من «تخصيص المكتب» تغيير الشعار أو تغيير الصورة، ثم أرسل الصورة هنا.', { replyMarkup: ownerKeyboard(entity) });
+    }
+    const store = ownerStore(entity);
+    if (!store) { setConv(key, null); return botReply(update, 'تعذر فتح بيانات المكتب ذلحين.'); }
+    if (!telegramClient.downloadFile) {
+      setConv(key, null);
+      return botReply(update, 'رفع الصور من تلغرام غير متاح ذلحين. تقدر ترفع الشعار والصورة من لوحة الحجز في المتصفح.', { replyMarkup: ownerKeyboard(entity) });
+    }
+    const photos = (update.message && update.message.photo) || [];
+    const photo = photos[photos.length - 1];
+    if (!photo || !photo.file_id) return botReply(update, 'أرسل الصورة كصورة (مو كملف) لو سمحت:');
+    try {
+      const file = await telegramClient.downloadFile(photo.file_id);
+      if (!file || !file.buffer || !file.buffer.length) throw new Error('empty_file');
+      if (file.buffer.length > 4 * 1024 * 1024) {
+        setConv(key, null);
+        return botReply(update, 'الصورة كبيرة جدا، اختصر حجمها أو ارفعها من لوحة الحجز في المتصفح.', { replyMarkup: ownerKeyboard(entity) });
+      }
+      const extMap = { jpg: 'jpg', jpeg: 'jpg', png: 'png', webp: 'webp' };
+      const ext = extMap[String(file.ext || '').toLowerCase()] || (file.mimeType === 'image/png' ? 'png' : file.mimeType === 'image/webp' ? 'webp' : 'jpg');
+      const name = `${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+      fs.writeFileSync(path.join(store.uploadsDir, name), file.buffer);
+      const before = store.settings[conv.field];
+      const patch = {};
+      patch[conv.field] = `/uploads/${name}`;
+      store.updateSettings(patch);
+      if (before) store.removeUploadIfUnused(before);
+      setConv(key, null);
+      await botSend(chatId, conv.field === 'logo' ? 'تم حفظ شعار مكتبك الجديد. يظهر في صفحة مكتبك وقائمته في حجز.' : 'تم حفظ صورة مكتبك الجديدة. تظهر في أعلى صفحة مكتبك.');
+      return sendOwnerCustom(update, entity, store);
+    } catch (err) {
+      console.error('telegram photo download failed:', err && err.message ? err.message : err);
+      setConv(key, null);
+      return botReply(update, 'تعذر استلام الصورة ذلحين. حاول مرة ثانية، أو ارفعها من لوحة الحجز في المتصفح.', { replyMarkup: ownerKeyboard(entity) });
+    }
+  }
   async function handleConversation(update, conv) {
     const user = updateUser(update);
     const chatId = updateChatId(update);
@@ -1662,6 +1809,19 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     }
     const store = ownerStore(entity);
     if (!store) { setConv(key, null); return botReply(update, 'تعذر فتح بيانات المكتب ذلحين.'); }
+    if (conv.kind === 'owner_photo') {
+      return botReply(update, conv.field === 'cover' ? 'أرسل صورة المكتب (الغلاف) الآن كصورة:' : 'أرسل شعار المكتب الآن كصورة:');
+    }
+    if (conv.kind === 'owner_color_custom') {
+      const hexes = text.match(/#[0-9a-fA-F]{6}/g) || [];
+      if (!hexes.length) return botReply(update, 'اكتب اللون بصيغة #RRGGBB مثل #7B1E3B أو لونين مفصولين بفاصلة: #7B1E3B,#7C3AED');
+      const patch = { color: hexes[0].toUpperCase() };
+      if (hexes[1]) patch.color2 = hexes[1].toUpperCase();
+      store.updateSettings(patch);
+      setConv(key, null);
+      await botSend(chatId, 'تم حفظ ألوان مكتبك.');
+      return sendOwnerCustom(update, entity, store);
+    }
     if (conv.kind === 'owner_service_price' || conv.kind === 'owner_service_duration') {
       const svc = store.get('services', conv.serviceId);
       if (!svc) { setConv(key, null); return botReply(update, 'هذه الخدمة غير موجودة في مكتبك.'); }
@@ -1706,6 +1866,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
       if (field === 'address' && 2 > text.length) return botReply(update, 'اكتب العنوان:');
       if (field === 'whatsapp' && !/^\+?\d{8,15}$/.test(text.replace(/[\s()-]/g, ''))) return botReply(update, 'اكتب رقم واتساب صحيح:');
       if (field === 'tagline' && text.length > 160) return botReply(update, 'النبذة طويلة، اختصرها:');
+      if (field === 'announcement' && text.length > 200) return botReply(update, 'شريط الإعلان طويل، اختصره:');
       const patch = {};
       patch[field] = field === 'whatsapp' ? text.replace(/[^\d+]/g, '') : text;
       store.updateSettings(patch);
@@ -1782,6 +1943,28 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     const store = ownerStore(entity);
     if (!store) return botReply(update, 'تعذر فتح بيانات المكتب ذلحين.', { replyMarkup: mainKeyboard(user.id) });
     if (data === 'owner_panel') return sendOwnerPanel(update, entity);
+    if (data === 'owner_custom') return sendOwnerCustom(update, entity, store);
+    if (data.startsWith('cust_')) {
+      const s = store.settings;
+      if (data === 'cust_back') return sendOwnerCustom(update, entity, store);
+      if (data === 'cust_logo') { setConv(convKey(chatId, user.id), { kind: 'owner_photo', entityId: entity.id, field: 'logo' }); return botReply(update, 'أرسل شعار المكتب الآن كصورة:\n', { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('إلغاء', 'cancel_flow')]]) }); }
+      if (data === 'cust_cover') { setConv(convKey(chatId, user.id), { kind: 'owner_photo', entityId: entity.id, field: 'cover' }); return botReply(update, 'أرسل صورة المكتب (الغلاف) الآن كصورة:\n', { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('إلغاء', 'cancel_flow')]]) }); }
+      if (data === 'cust_del_logo') { const before = s.logo; store.updateSettings({ logo: '' }); if (before) store.removeUploadIfUnused(before); await botSend(chatId, 'تم حذف شعار المكتب.'); return sendOwnerCustom(update, entity, store); }
+      if (data === 'cust_del_cover') { const before = s.cover; store.updateSettings({ cover: '' }); if (before) store.removeUploadIfUnused(before); await botSend(chatId, 'تم حذف صورة المكتب.'); return sendOwnerCustom(update, entity, store); }
+      if (data === 'cust_colors') return sendOwnerColors(update, entity, store);
+      if (data.startsWith('cust_color_') && data !== 'cust_color_custom') { const pr = COLOR_PRESETS[Number(data.slice('cust_color_'.length))]; if (!pr) return sendOwnerCustom(update, entity, store); store.updateSettings({ color: pr.color, color2: pr.color2 }); await botSend(chatId, `تم حفظ ألوان المكتب: ${pr.label}.`); return sendOwnerCustom(update, entity, store); }
+      if (data === 'cust_color_custom') { setConv(convKey(chatId, user.id), { kind: 'owner_color_custom', entityId: entity.id }); return botReply(update, 'اكتب لونك بصيغة #RRGGBB، أو لونين مفصولين بفاصلة:\nمثال: #7B1E3B,#7C3AED'); }
+      if (data === 'cust_announce') { setConv(convKey(chatId, user.id), { kind: 'owner_setting', entityId: entity.id, field: 'announcement' }); return botReply(update, 'اكتب شريط إعلان مكتبك (يظهر أعلى صفحة المكتب)، مثال: خصم 20% هذا الأسبوع'); }
+      if (data === 'cust_tog_search') { store.updateSettings({ showSearch: s.showSearch === false }); await botSend(chatId, 'تم حفظ حالة البحث في الخدمات.'); return sendOwnerCustom(update, entity, store); }
+      if (data === 'cust_tog_sections') { store.updateSettings({ showSections: s.showSections === false }); await botSend(chatId, 'تم حفظ حالة أقسام المعلومات.'); return sendOwnerCustom(update, entity, store); }
+      if (data === 'cust_tog_contact') { store.updateSettings({ showContact: s.showContact === false }); await botSend(chatId, 'تم حفظ حالة أزرار الاتصال.'); return sendOwnerCustom(update, entity, store); }
+      if (data === 'cust_restore') {
+        store.updateSettings({ color: '#7B1E3B', color2: '#7C3AED', theme: 'fresh', font: 'cairo', announcement: '', showSearch: true, showSections: true, showContact: true });
+        await botSend(chatId, 'تمت استعادة مظهر المكتب الافتراضي (الألوان والعرض). الشعار والصورة وبيانات المكتب كما هي.');
+        return sendOwnerCustom(update, entity, store);
+      }
+      return sendOwnerCustom(update, entity, store);
+    }
     if (data === 'owner_services') {
       const services = store.sorted('services');
       const lines = services.length ? services.slice(0, 20).map((s, i) => `${i + 1}. ${s.emoji || ''} ${s.name} · ${moneyLabel(store.settings, s.price)} · ${s.duration || 30} دقيقة${s.active === false ? ' · متوقفة' : ''}`).join('\n') : 'ما في خدمات بعد. أضف أول خدمة.';
@@ -1936,6 +2119,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     startTrial(entity);
     db.entities.push(entity);
     save();
+    awardReferralForOwner(item.telegramOwnerId);
     item.status = 'converted';
     item.convertedSlug = slug;
     item.convertedAt = new Date(subNowMs()).toISOString();
@@ -2021,8 +2205,9 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
       setConv(key, conv);
       return botReply(update, 'اكتب المدينة أو العنوان:');
     }
+    if (data === 'referral_panel') return sendReferralPanel(update);
     if (data.startsWith('sup_')) return handleSupervisorCallback(update, data);
-    if (data.startsWith('owner_') || data.startsWith('svc_') || data.startsWith('set_')) return handleOwnerCallback(update, data);
+    if (data.startsWith('owner_') || data.startsWith('svc_') || data.startsWith('set_') || data.startsWith('cust_')) return handleOwnerCallback(update, data);
     return botReply(update, 'اختر من القائمة:', { replyMarkup: mainKeyboard(user.id) });
   }
   async function handleMessage(update) {
@@ -2031,6 +2216,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     const chatId = updateChatId(update);
     if (!chatId || !user.id) return;
     if (msg.chat && msg.chat.type && msg.chat.type !== 'private') return;
+    if (Array.isArray(msg.photo) && msg.photo.length) return handleOwnerPhoto(update);
     const raw = String(msg.text || '').trim();
     const key = convKey(chatId, user.id);
     if (raw.startsWith('/start')) {
@@ -2039,6 +2225,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
       const lower = payload.toLowerCase();
       if (lower.startsWith('office_') || lower.startsWith('office-')) return sendOfficeDeepLink(update, payload.slice('office_'.length));
       if (payload && entityByPublicCode(payload)) return sendOfficeDeepLink(update, payload);
+      if (payload && recordReferralFromStart(user.id, payload)) return sendMainMenu(update, 'تم تسجيل إحالتك في حجز. إذا اعتمدنا مكتبا سجّل عبر رابطك، تُضاف للمحيل 50 نقطة.');
       return sendMainMenu(update);
     }
     if (raw === '/cancel') {
@@ -2205,6 +2392,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
           if (item.telegramChatId) entity.telegramChatId = String(item.telegramChatId);
           if (!item.subscriptionStartedAt) { startTrial(entity); item.subscriptionStartedAt = entity.subscription.startedAt; }
           save();
+          awardReferralForOwner(item.telegramOwnerId);
           const chatId = entity.telegramChatId || entity.telegramOwnerId;
           if (chatId) notifyTelegram(chatId, 'تم اعتماد مكتبك في حجز وبدأت تجربتك المجانية شهرا.\nرابط تطبيق مكتبك المستقل: ' + absUrl(req, '/m/' + entity.publicCode) + '\nافتح لوحتك من هنا في المحادثة: أرسل /start ثم اختر مكتبي.', {});
         }
