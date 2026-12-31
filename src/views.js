@@ -24,8 +24,8 @@ function inlineJson(data) {
     .replace(/\u2029/g, '\\u2029');
 }
 
-const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7B1E3B');
-const safeColor2 = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7C3AED');
+const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#0E515A');
+const safeColor2 = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#1B7F89');
 const safeUrl = (u) => (/^(https?:\/\/|\/uploads\/)/i.test(String(u || '').trim()) ? String(u).trim() : '');
 const withBase = (u, basePath = '') => { const s = safeUrl(u); if (!s || !basePath) return s; if (s.startsWith(`${basePath}/`)) return s; return s.startsWith('/uploads/') ? `${basePath}${s}` : s; };
 const initials = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
@@ -78,7 +78,7 @@ ${extra}
 <link rel="stylesheet" id="font-css" href="${esc(fontHref(s.font, lang))}">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
-<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}">
+<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-petrol1">
 <style id="vars">:root{--brand:${color};--brand2:${safeColor2(s.color2)};--font:${fontStack(s.font)}}</style>
 </head>`;
 }
@@ -145,7 +145,7 @@ function powered(s, t) {
     const u = safeUrl(b.url);
     return `<p class="powered">${esc(t.poweredBy)} ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(b.name)}</a>` : esc(b.name)}</p>`;
   }
-  return `<p class="powered">${esc(t.poweredBy)} <a href="https://github.com/tareqaa555-beep/hajz" target="_blank" rel="noopener">Hajz</a></p>`;
+  return `<div class="powered hajz-footer"><div class="hajz-footer-brand">Creative Media</div><div class="hajz-footer-sub">كريتيف ميديا — تطوير وتسويق</div><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">773201030</a></div>`;
 }
 
 function renderBookingPage({ settings: s, services, staff, lang, baseUrl, basePath = '', now, demo = false, preview = false, languages = [], preselect = '' }) {

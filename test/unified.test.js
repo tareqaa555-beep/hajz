@@ -159,6 +159,14 @@ test('entity page keeps the current booking design and panel; legacy upload stil
   assert.ok(page.text.includes('غسيل وقص وتصفيف'));
   assert.ok(page.text.includes('قص شعر') && page.text.includes('150 YER'));
   assert.ok(page.text.includes('/e/salon-abood/css/book.css'));
+  // Legacy salon still carried the old system-default orange: it moves to the
+  // petrol defaults on load, and the page carries the Creative Media footer.
+  assert.ok(page.text.includes('--brand:#0E515A') && page.text.includes('--brand2:#1B7F89'), 'legacy default colour migrated to petrol on the office page');
+  assert.ok(page.text.includes('hajz-footer') && page.text.includes('Creative Media') && page.text.includes('773201030'), 'Creative Media footer on the office page');
+  assert.ok(!page.text.includes('class="powered">نظام حجز'), 'old open-source powered line gone from the office page');
+  const bookCss = await call('GET', '/e/salon-abood/css/book.css');
+  assert.ok(bookCss.text.includes('--bg: #F3F7F7'), 'office page uses the main app light petrol-tinted background');
+  assert.ok(!bookCss.text.includes('#0f1012') && !bookCss.text.includes('#18191c'), 'office page no longer goes black in phone dark mode');
   assert.ok(page.text.includes('/e/salon-abood/js/book.js'));
   assert.ok(page.text.includes('"basePath":"/e/salon-abood"'));
 

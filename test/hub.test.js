@@ -132,7 +132,7 @@ test('white-label: the agency renames or hides "powered by" on client pages', as
   await hub('PUT', '/settings', { hideBranding: true });
   assert.ok(!(await req('bean.example.test', 'GET', '/')).text.includes('class="powered"'));
   await hub('PUT', '/settings', { brandName: '', brandUrl: '', hideBranding: false });
-  assert.match((await req('bean.example.test', 'GET', '/')).text, /class="powered"/);
+  assert.match((await req('bean.example.test', 'GET', '/')).text, /class="powered[\s"]/);
 });
 
 test('on-demand TLS only approves hosts we serve', async () => {

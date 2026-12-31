@@ -224,7 +224,7 @@ test('settings are sanitized', async () => {
   const s = (await call('PUT', '/api/admin/settings', {
     color: 'red', theme: 'x', font: 'y', slotStep: 7, maxDays: 9999, timezone: 'Mars/Base', hours: [{ open: true }],
   }, { auth: true })).json.settings;
-  assert.equal(s.color, '#7B1E3B');
+  assert.equal(s.color, '#0E515A');
   assert.equal(s.theme, 'fresh');
   assert.equal(s.font, 'cairo');
   assert.equal(s.slotStep, 30);

@@ -140,7 +140,9 @@ test('backups and white-label', async () => {
   const file = await admin('GET', `/backups/${r.json.date}`);
   assert.equal(file.json.app, 'hajz');
   assert.ok(!file.text.includes('smtp-secret'));
-  assert.match((await call('GET', '/')).text, /github.com\/tareqaa555-beep\/hajz/);
+  const homePage = (await call('GET', '/')).text;
+  assert.ok(homePage.includes('Creative Media') && homePage.includes('773201030'), 'Creative Media footer on the office page');
+  assert.ok(!homePage.includes('class="powered">نظام حجز'), 'old open-source powered line gone from the office page');
   brand = { name: 'Pixel Agency', url: 'https://pixel.example', hideBranding: false };
   assert.match((await call('GET', '/')).text, /Pixel Agency/);
   assert.equal((await call('GET', '/api/state')).json.brand.name, 'Pixel Agency');

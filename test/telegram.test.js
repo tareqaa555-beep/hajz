@@ -356,8 +356,8 @@ test('office customization via Telegram, photo upload, and referral points', asy
   await handle(cbUpdate(OWNER, 'owner_custom'));
   assert.ok(lastTextTo(OWNER).includes('تخصيص المكتب'), 'customization panel opens');
   await handle(cbUpdate(OWNER, 'cust_color_0'));
-  assert.equal(store.settings.color, '#7B1E3B', 'preset burgundy color saved');
-  assert.equal(store.settings.color2, '#7C3AED', 'preset purple second color saved');
+  assert.equal(store.settings.color, '#0E515A', 'preset petrol color saved');
+  assert.equal(store.settings.color2, '#1B7F89', 'preset petrol second color saved');
   await handle(cbUpdate(OWNER, 'cust_tog_search'));
   assert.equal(store.settings.showSearch, false, 'search hidden');
   await handle(cbUpdate(OWNER, 'cust_tog_search'));
@@ -374,8 +374,22 @@ test('office customization via Telegram, photo upload, and referral points', asy
   await handle(cbUpdate(OWNER, 'cust_del_logo'));
   assert.equal(store.settings.logo, '', 'logo deleted');
   await handle(cbUpdate(OWNER, 'cust_restore'));
-  assert.equal(store.settings.color, '#7B1E3B', 'restore defaults color');
+  assert.equal(store.settings.color, '#0E515A', 'restore defaults color');
+  assert.equal(store.settings.color2, '#1B7F89', 'restore defaults second color');
   assert.equal(store.settings.announcement, '', 'restore defaults clears announcement');
+
+  // A colour the office chose itself (and its announcement) survives a reload untouched.
+  await handle(cbUpdate(OWNER, 'cust_color_custom'));
+  await handle(msgUpdate(OWNER, '#123456,#654321'));
+  assert.equal(store.settings.color, '#123456', 'custom colour saved');
+  assert.equal(store.settings.color2, '#654321', 'custom second colour saved');
+  await handle(cbUpdate(OWNER, 'cust_announce'));
+  await handle(msgUpdate(OWNER, 'إعلان محفوظ للاختبار'));
+  const ReloadedStore = require('../src/store').Store;
+  const reloaded = new ReloadedStore(store.dir);
+  assert.equal(reloaded.settings.color, '#123456', 'custom colour preserved after reload');
+  assert.equal(reloaded.settings.color2, '#654321', 'custom second colour preserved after reload');
+  assert.equal(reloaded.settings.announcement, 'إعلان محفوظ للاختبار', 'announcement preserved after reload');
 
   // Referral: code issued, no points before approval, 50 points after the referred office is approved.
   await handle(msgUpdate(REFERRER, '/start'));

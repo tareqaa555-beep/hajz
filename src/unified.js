@@ -1687,6 +1687,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     return botReply(update, `تم استلام طلب مكتبك «${item.businessName}» وهو بانتظار اعتماد المشرف.\nرابط تطبيق مكتبك المستقل بيجهز: ${absUrl(null, '/m/' + item.publicCode)}\nما يظهر للزبائن إلا بعد الاعتماد.`, { replyMarkup: mainKeyboard(user.id) });
   }
   const COLOR_PRESETS = [
+    { label: 'البترولي الرسمي', color: '#0E515A', color2: '#1B7F89' },
     { label: 'العنابي والبنفسجي', color: '#7B1E3B', color2: '#7C3AED' },
     { label: 'الأزرق', color: '#1D4ED8', color2: '#0284C7' },
     { label: 'الأخضر', color: '#15803D', color2: '#16A34A' },
@@ -1706,7 +1707,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       [tg.callbackButton('استعادة الافتراضي ♻️', 'cust_restore'), tg.callbackButton('إعدادات المكتب', 'owner_settings')],
       [tg.callbackButton('مكتبي', 'owner_panel')],
     ];
-    return botReply(update, `تخصيص المكتب\nالشعار: ${s.logo ? 'موجود ✓' : 'غير موجود'}\nالصورة (الغلاف): ${s.cover ? 'موجودة ✓' : 'غير موجودة'}\nالألوان: الأساسي ${s.color || '#7B1E3B'} · الثاني ${s.color2 || '#7C3AED'}\nشريط الإعلان: ${s.announcement || 'فارغ'}\nالبحث في الخدمات: ${onOff(s.showSearch)}\nأقسام المعلومات: ${onOff(s.showSections)}\nأزرار الاتصال: ${onOff(s.showContact)}\n\nأرسل صورة بعد اختيار تغيير الشعار أو الصورة وبتتحدث فورا في صفحة مكتبك.`, { replyMarkup: tg.inlineKeyboard(rows) });
+    return botReply(update, `تخصيص المكتب\nالشعار: ${s.logo ? 'موجود ✓' : 'غير موجود'}\nالصورة (الغلاف): ${s.cover ? 'موجودة ✓' : 'غير موجودة'}\nالألوان: الأساسي ${s.color || '#0E515A'} · الثاني ${s.color2 || '#1B7F89'}\nشريط الإعلان: ${s.announcement || 'فارغ'}\nالبحث في الخدمات: ${onOff(s.showSearch)}\nأقسام المعلومات: ${onOff(s.showSections)}\nأزرار الاتصال: ${onOff(s.showContact)}\n\nأرسل صورة بعد اختيار تغيير الشعار أو الصورة وبتتحدث فورا في صفحة مكتبك.`, { replyMarkup: tg.inlineKeyboard(rows) });
   }
   function sendOwnerColors(update, entity, store) {
     const s = store.settings;
@@ -1814,7 +1815,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     }
     if (conv.kind === 'owner_color_custom') {
       const hexes = text.match(/#[0-9a-fA-F]{6}/g) || [];
-      if (!hexes.length) return botReply(update, 'اكتب اللون بصيغة #RRGGBB مثل #7B1E3B أو لونين مفصولين بفاصلة: #7B1E3B,#7C3AED');
+      if (!hexes.length) return botReply(update, 'اكتب اللون بصيغة #RRGGBB مثل #0E515A أو لونين مفصولين بفاصلة: #0E515A,#1B7F89');
       const patch = { color: hexes[0].toUpperCase() };
       if (hexes[1]) patch.color2 = hexes[1].toUpperCase();
       store.updateSettings(patch);
@@ -1953,13 +1954,13 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       if (data === 'cust_del_cover') { const before = s.cover; store.updateSettings({ cover: '' }); if (before) store.removeUploadIfUnused(before); await botSend(chatId, 'تم حذف صورة المكتب.'); return sendOwnerCustom(update, entity, store); }
       if (data === 'cust_colors') return sendOwnerColors(update, entity, store);
       if (data.startsWith('cust_color_') && data !== 'cust_color_custom') { const pr = COLOR_PRESETS[Number(data.slice('cust_color_'.length))]; if (!pr) return sendOwnerCustom(update, entity, store); store.updateSettings({ color: pr.color, color2: pr.color2 }); await botSend(chatId, `تم حفظ ألوان المكتب: ${pr.label}.`); return sendOwnerCustom(update, entity, store); }
-      if (data === 'cust_color_custom') { setConv(convKey(chatId, user.id), { kind: 'owner_color_custom', entityId: entity.id }); return botReply(update, 'اكتب لونك بصيغة #RRGGBB، أو لونين مفصولين بفاصلة:\nمثال: #7B1E3B,#7C3AED'); }
+      if (data === 'cust_color_custom') { setConv(convKey(chatId, user.id), { kind: 'owner_color_custom', entityId: entity.id }); return botReply(update, 'اكتب لونك بصيغة #RRGGBB، أو لونين مفصولين بفاصلة:\nمثال: #0E515A,#1B7F89'); }
       if (data === 'cust_announce') { setConv(convKey(chatId, user.id), { kind: 'owner_setting', entityId: entity.id, field: 'announcement' }); return botReply(update, 'اكتب شريط إعلان مكتبك (يظهر أعلى صفحة المكتب)، مثال: خصم 20% هذا الأسبوع'); }
       if (data === 'cust_tog_search') { store.updateSettings({ showSearch: s.showSearch === false }); await botSend(chatId, 'تم حفظ حالة البحث في الخدمات.'); return sendOwnerCustom(update, entity, store); }
       if (data === 'cust_tog_sections') { store.updateSettings({ showSections: s.showSections === false }); await botSend(chatId, 'تم حفظ حالة أقسام المعلومات.'); return sendOwnerCustom(update, entity, store); }
       if (data === 'cust_tog_contact') { store.updateSettings({ showContact: s.showContact === false }); await botSend(chatId, 'تم حفظ حالة أزرار الاتصال.'); return sendOwnerCustom(update, entity, store); }
       if (data === 'cust_restore') {
-        store.updateSettings({ color: '#7B1E3B', color2: '#7C3AED', theme: 'fresh', font: 'cairo', announcement: '', showSearch: true, showSections: true, showContact: true });
+        store.updateSettings({ color: '#0E515A', color2: '#1B7F89', theme: 'fresh', font: 'cairo', announcement: '', showSearch: true, showSections: true, showContact: true });
         await botSend(chatId, 'تمت استعادة مظهر المكتب الافتراضي (الألوان والعرض). الشعار والصورة وبيانات المكتب كما هي.');
         return sendOwnerCustom(update, entity, store);
       }

@@ -933,7 +933,7 @@
   }
 
   // ======================= DESIGN =======================
-  const COLORS = ['#7B1E3B', '#7C3AED', '#C2451E', '#E4572E', '#e11d48', '#ea580c', '#ca8a04', '#16a34a', '#0f766e', '#0284c7', '#2563eb', '#111827'];
+  const COLORS = ['#0E515A', '#1B7F89', '#7B1E3B', '#7C3AED', '#C2451E', '#E4572E', '#e11d48', '#ea580c', '#ca8a04', '#16a34a', '#0f766e', '#0284c7', '#2563eb', '#111827'];
   const themeMini = (th) => `<div class="tp tp-${th}" aria-hidden="true"><i class="h"></i><div class="rows"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div></div>`;
   function loadFontCss(fonts) {
     for (const f of fonts) {
@@ -949,7 +949,7 @@
   VIEWS.appearance = async (view) => {
     const s = state.data.settings;
     const opts = state.data.appearance;
-    const draft = { theme: s.theme || 'fresh', color: s.color, color2: s.color2 || '#7C3AED', font: s.font || 'cairo', logo: s.logo, cover: s.cover, announcement: s.announcement || '', showSearch: s.showSearch !== false, showSections: s.showSections !== false, showContact: s.showContact !== false };
+    const draft = { theme: s.theme || 'fresh', color: s.color, color2: s.color2 || '#1B7F89', font: s.font || 'cairo', logo: s.logo, cover: s.cover, announcement: s.announcement || '', showSearch: s.showSearch !== false, showSections: s.showSections !== false, showContact: s.showContact !== false };
     const KEYS = Object.keys(draft);
     loadFontCss(opts.fonts);
     const imgPick = (key, wide) => `<div class="img-pick"><div class="preview${wide ? ' wide' : ''}" id="${key}-prev"></div><div style="display:grid;gap:6px"><label class="btn sm line" style="cursor:pointer">${ic('upload')}${esc(T('uploadImage'))}<input type="file" accept="image/*" id="${key}-file" hidden></label><button type="button" class="btn sm ghost" id="${key}-rm">${ic('trash')}${esc(T('removeImage'))}</button></div></div>`;

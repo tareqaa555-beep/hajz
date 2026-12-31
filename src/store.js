@@ -50,8 +50,8 @@ function defaultSettings() {
     tiktok: '',
     currency: 'YER',
     lang: 'ar',
-    color: '#7B1E3B',
-    color2: '#7C3AED',
+    color: '#0E515A',
+    color2: '#1B7F89',
     announcement: '',
     showSearch: true,
     showSections: true,
@@ -131,6 +131,26 @@ function migrateDemoArabic(db) {
   return changed;
 }
 
+// One-time, idempotent: offices still on the old *system-default* colours
+// (orange #C2451E before per-office customization, burgundy/purple after it)
+// move to the petrol defaults so office pages match the main Hajz app.
+// Anything an office chose itself (a non-legacy colour, logo, cover,
+// announcement, toggles) is left exactly as saved; the flag below also keeps
+// a later deliberate pick of a legacy hex from being flipped on restart.
+function migrateLegacyDefaultColors(db) {
+  if (!db || db.petrolUnified) return false;
+  db.petrolUnified = true;
+  let changed = true; // persist the flag itself once
+  const s = db.settings || {};
+  const norm = (v) => (typeof v === 'string' ? v.toUpperCase() : '');
+  const legacyPrimary = ['#C2451E', '#7B1E3B'].includes(norm(s.color));
+  if (legacyPrimary) {
+    s.color = '#0E515A';
+    if (['#7C3AED', '#E4572E'].includes(norm(s.color2))) s.color2 = '#1B7F89';
+  }
+  return changed;
+}
+
 class Store {
   constructor(dir) {
     this.dir = dir;
@@ -147,7 +167,8 @@ class Store {
     this.bookings = readJson(this.bookingsFile) || [];
     this.stats = readJson(this.statsFile) || { visits: {} };
     const migratedArabic = migrateDemoArabic(this.db);
-    if (!db || migratedArabic) this.save();
+    const migratedColors = migrateLegacyDefaultColors(this.db);
+    if (!db || migratedArabic || migratedColors) this.save();
   }
 
   save() {
