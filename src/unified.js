@@ -563,7 +563,7 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 <title>حجز</title>
 <meta name="description" content="حجز — اختر الجهة واحجز موعدك">
 <meta name="theme-color" content="#0E515A">
-<link rel="icon" href="/img/icon.svg">
+<link rel="icon" href="/img/icon.svg?v=petrol2">
 <link rel="manifest" href="/manifest.webmanifest">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
@@ -667,7 +667,7 @@ footer{text-align:center;color:#84A3A8;font-size:13px;margin-top:36px}footer a{c
 </head>
 <body><div class="wrap">
 <header class="topbar" id="topbar">
-  <span class="brand"><img class="brand-logo" src="/img/icon.svg" alt=""><span class="brand-name">حجز</span></span>
+  <span class="brand"><img class="brand-logo" src="/img/icon.svg?v=petrol2" alt=""><span class="brand-name">حجز</span></span>
   <div class="search header-search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="q" type="search" placeholder="دوّر على جهة…" aria-label="بحث"><button type="button" class="search-share" data-share-directory aria-label="شارك دليل حجز" title="شارك دليل حجز">↗</button><button type="button" id="clear-search" class="clear-search" aria-label="امسح البحث" hidden>✕</button></div>
 </header>
 <main id="view-home">
@@ -1205,7 +1205,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 <title>طلب إضافة جهة — حجز</title>
 <meta name="description" content="اطلب إضافة جهتك إلى دليل حجز">
 <meta name="theme-color" content="#0E515A">
-<link rel="icon" href="/img/icon.svg">
+<link rel="icon" href="/img/icon.svg?v=petrol2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
@@ -1232,14 +1232,14 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
 </style>
 </head>
 <body><div class="wrap">
-<header class="topbar"><img class="brand-logo" src="/img/icon.svg" alt=""><span class="brand-name">حجز</span></header>
+<header class="topbar"><img class="brand-logo" src="/img/icon.svg?v=petrol2" alt=""><span class="brand-name">حجز</span></header>
 <main class="card">${body}</main>
 </div></body>
 </html>`;
   }
 
   function simplePage(title, bodyHtml) {
-    return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="/img/icon.svg"><style>body{margin:0;font-family:system-ui,sans-serif;background:#F3F7F7;color:#1F333A;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px}h1{font-size:22px}a{color:#0E515A;font-weight:700}</style></head><body><div>${bodyHtml}</div></body></html>`;
+    return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="/img/icon.svg?v=petrol2"><style>body{margin:0;font-family:system-ui,sans-serif;background:#F3F7F7;color:#1F333A;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px}h1{font-size:22px}a{color:#0E515A;font-weight:700}</style></head><body><div>${bodyHtml}</div></body></html>`;
   }
 
   function findByToken(token) {
@@ -1313,7 +1313,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     icons: [
       { src: '/img/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/img/icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: '/img/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      { src: '/img/icon.svg?v=petrol2', sizes: 'any', type: 'image/svg+xml' },
     ],
   })));
 

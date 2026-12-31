@@ -251,6 +251,7 @@ test('directory bottom navigation, sections, device favorites and device booking
   assert.ok(!home.text.includes('scroll-margin-top:170px'), 'old oversized scroll margin removed');
   assert.ok(home.text.includes('class="topbar" id="topbar"'), 'compact sticky top bar replaces the hero');
   assert.ok(home.text.includes('brand-logo'), 'small brand logo in the top bar');
+  assert.ok(home.text.includes('/img/icon.svg?v=petrol2'), 'versioned petrol brand logo bypasses the stale cached orange icon');
   assert.ok(home.text.includes('brand-name'), 'brand name beside the logo');
   assert.ok(home.text.includes('topbar{position:sticky'), 'top bar sticks');
   assert.ok(topbarSeg.includes('id="q"') && topbarSeg.includes('class="brand-name"'), 'logo and search share one sticky row');
@@ -412,6 +413,9 @@ test('join requests: public form, validation, central-only list, centered two-to
   // Formal petrol Hajz palette sampled from the owner swatch: calm gradient, darkened stops for white text.
   assert.ok(home.text.includes('--hajz-petrol:#0E515A'), 'petrol primary color defined');
   assert.ok(home.text.includes('--hajz-grad:linear-gradient(135deg,#1B7F89,#0E515A 55%,#07333A)'), 'petrol decorative gradient defined');
+  const brandIconSvg = fs.readFileSync(path.join(__dirname, '..', 'public', 'img', 'icon.svg'), 'utf8');
+  assert.ok(brandIconSvg.includes('#0E515A') && brandIconSvg.includes('#1B7F89') && brandIconSvg.includes('#07333A'), 'brand icon uses the petrol gradient');
+  assert.ok(!brandIconSvg.includes('#FF8A3D') && !brandIconSvg.includes('#FFD23F'), 'old orange icon and yellow badge gone from brand icon');
   assert.ok(home.text.includes('--hajz-grad-text:linear-gradient(135deg,#062F35,#0E515A 45%,#136A74)'), 'petrol text gradient defined for readable white text');
   assert.ok(!home.text.includes('#6D28D9') && !home.text.includes('#57142F') && !home.text.includes('--hajz-purple') && !home.text.includes('--hajz-grad:linear-gradient(135deg,#6D28D9'), 'burgundy/purple palette gone from main app (office avatar colors are per-office data, not the main palette)');
   assert.ok(home.text.includes('hajz-footer') && home.text.includes('Creative Media') && home.text.includes('773201030'), 'Creative Media footer at the bottom of the app');
