@@ -1,0 +1,346 @@
+'use strict';
+
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { createUnifiedApp } = require('../src/unified');
+const { createApp } = require('../src/app');
+const { parseSupervisorIds, validateInitData } = require('../src/telegram');
+
+const TOKEN = 'test-bot-token';
+const SUPERVISOR = 999000111;
+const OWNER = 555000111;
+const CUSTOMER = 555001222;
+const BASE_URL = 'https://hajz.example.test';
+
+let server;
+let base;
+let dir;
+let appU;
+let clock = { date: '2026-11-02', minutes: 8 * 60, ms: Date.parse('2026-11-02T05:00:00Z') };
+
+let seqNo = 0;
+const sent = [];
+const edits = [];
+const photos = [];
+const callbacks = [];
+const webhookCalls = [];
+const fakeClient = {
+  configured: true,
+  async sendMessage(chatId, text, opts = {}) { const m = { seq: ++seqNo, chatId: String(chatId), text: String(text), opts }; sent.push(m); return { message_id: 1000 + sent.length }; },
+  async editMessageText(chatId, messageId, text, opts = {}) { edits.push({ seq: ++seqNo, chatId: String(chatId), messageId, text: String(text), opts }); return {}; },
+  async answerCallbackQuery(id, text) { callbacks.push({ id, text }); return {}; },
+  async sendPhotoBuffer(chatId, buffer, opts = {}) { photos.push({ chatId: String(chatId), caption: opts.caption || '', bytes: buffer.length }); return {}; },
+  async getUpdates() { return []; },
+  async setWebhook(url, secret) { webhookCalls.push({ url, secret }); return true; },
+  async deleteWebhook() { return true; },
+};
+
+let mid = 0;
+let cbSeq = 0;
+const fromOf = (id) => (id === OWNER
+  ? { id, first_name: 'أحمد', last_name: 'المالك', username: 'owner_test' }
+  : { id, first_name: 'زائر', last_name: 'حجز' });
+const msgUpdate = (userId, text) => {
+  mid += 1;
+  return { update_id: 5000 + mid, message: { message_id: mid, from: fromOf(userId), chat: { id: userId, type: 'private' }, text } };
+};
+const cbUpdate = (userId, data) => {
+  cbSeq += 1;
+  return { update_id: 9000 + cbSeq, callback_query: { id: 'cb-' + cbSeq, from: fromOf(userId), message: { message_id: 7000 + cbSeq, chat: { id: userId, type: 'private' } }, data } };
+};
+const handle = (u) => appU.locals.telegram.handleUpdate(u);
+const mergedTo = (id) => [...sent, ...edits].filter((m) => m.chatId === String(id)).sort((a, b) => a.seq - b.seq);
+const textsTo = (id) => mergedTo(id).map((m) => m.text).join('\n---\n');
+const lastTextTo = (id) => { const all = mergedTo(id); return all.length ? all[all.length - 1].text : ''; };
+const readRequests = () => JSON.parse(fs.readFileSync(path.join(dir, 'join-requests.json'), 'utf8')).requests;
+const bySlug = (slug) => appU.locals.unified.bySlug(slug);
+const entityStore = (entity) => appU.locals.unified.appFor(entity).locals.store;
+
+function makeInitData(userId, opts = {}) {
+  const authDate = opts.authDate != null ? opts.authDate : Math.floor(Date.now() / 1000);
+  const params = new URLSearchParams();
+  params.set('auth_date', String(authDate));
+  params.set('query_id', 'AAEtest');
+  params.set('user', JSON.stringify({ id: userId, first_name: 'Test', is_bot: false }));
+  const keys = [...params.keys()].sort();
+  const dataCheck = keys.map((k) => `${k}=${params.get(k)}`).join('\n');
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(opts.token || TOKEN).digest();
+  const hash = crypto.createHmac('sha256', secret).update(dataCheck).digest('hex');
+  params.set('hash', hash);
+  return params.toString();
+}
+
+async function http(pathname, init = {}) {
+  const res = await fetch(base + pathname, { redirect: 'manual', ...init });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* html */ }
+  return { status: res.status, text, json, headers: res.headers, location: res.headers.get('location') };
+}
+
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hajz-telegram-'));
+  appU = createUnifiedApp({
+    dataDir: dir,
+    createApp,
+    clock: () => clock,
+    centralPassword: 'central-secret',
+    seedDemo: false,
+    quiet: true,
+    telegramBotToken: TOKEN,
+    telegramClient: fakeClient,
+    supervisorIds: [String(SUPERVISOR)],
+    publicBaseUrl: BASE_URL,
+    telegramPolling: false,
+    telegramWebhookSecret: 'whsec-test',
+  });
+  server = appU.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+  if (server) await new Promise((r) => server.close(r));
+  if (dir) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('initData validation accepts a correctly signed payload and rejects tampered or stale ones', () => {
+  const good = validateInitData(makeInitData(CUSTOMER), TOKEN);
+  assert.ok(good, 'valid initData accepted');
+  assert.equal(good.user.id, CUSTOMER);
+  assert.equal(validateInitData(makeInitData(CUSTOMER, { token: 'other-token' }), TOKEN), null, 'wrong token rejected');
+  const old = makeInitData(CUSTOMER, { authDate: Math.floor(Date.now() / 1000) - 90000 });
+  assert.equal(validateInitData(old, TOKEN), null, 'stale initData rejected');
+  assert.equal(validateInitData('not-a-query', TOKEN), null);
+  assert.deepEqual([...parseSupervisorIds('1, 2 3\n4')], ['1', '2', '3', '4']);
+  assert.deepEqual([...parseSupervisorIds([5, '6'])], ['5', '6']);
+});
+
+test('bot flow: customer menu, office registration pending, supervisor approval, independent office link', async () => {
+  assert.equal(appU.locals.telegram.enabled, true);
+
+  await handle(msgUpdate(CUSTOMER, '/start'));
+  const homeTextAll = textsTo(CUSTOMER);
+  assert.ok(homeTextAll.includes('أهلا بك في حجز'), 'customer /start menu');
+  const homeButtons = JSON.stringify([...sent, ...edits].filter((m) => m.chatId === String(CUSTOMER)));
+  assert.ok(homeButtons.includes('"web_app"'), 'customer menu has a Mini App button');
+  assert.ok(homeButtons.includes(BASE_URL + '/'), 'Mini App button opens Hajz home');
+
+  // Office owner registers through Telegram: stays pending, prepared office link is issued.
+  await handle(msgUpdate(OWNER, '/start'));
+  await handle(cbUpdate(OWNER, 'register_office'));
+  await handle(msgUpdate(OWNER, 'صالون النور التجريبي'));
+  await handle(cbUpdate(OWNER, 'reg_type:women_salon'));
+  await handle(msgUpdate(OWNER, 'صنعاء، شارع حدة'));
+  await handle(msgUpdate(OWNER, '+967777000111'));
+  await handle(msgUpdate(OWNER, '-'));
+  await handle(msgUpdate(OWNER, 'قص وصبغة وعناية بالشعر'));
+  await handle(msgUpdate(OWNER, '-'));
+  assert.ok(lastTextTo(OWNER).includes('بانتظار اعتماد المشرف'), 'registration stays pending approval');
+  let requests = readRequests().filter((r) => r.source === 'telegram');
+  assert.equal(requests.length, 1);
+  const reqItem = requests[0];
+  assert.equal(reqItem.status, 'new');
+  assert.match(reqItem.publicCode, /^m[0-9a-f]{12}$/, 'prepared independent office code');
+  assert.equal(reqItem.telegramOwnerId, String(OWNER));
+  assert.ok(textsTo(SUPERVISOR).includes('طلب إضافة مكتب جديد'), 'supervisor notified about the new request');
+  assert.ok(JSON.stringify(sent).includes('sup_approve:' + reqItem.id), 'supervisor message has approve button');
+
+  // Duplicate pending request with the same WhatsApp is refused.
+  await handle(cbUpdate(OWNER, 'register_office'));
+  await handle(msgUpdate(OWNER, 'صالون آخر بنفس الرقم'));
+  await handle(cbUpdate(OWNER, 'reg_type:women_salon'));
+  await handle(msgUpdate(OWNER, 'صنعاء'));
+  await handle(msgUpdate(OWNER, '+967777000111'));
+  await handle(msgUpdate(OWNER, 'صاحب ثاني'));
+  await handle(msgUpdate(OWNER, 'خدمات أخرى كثيرة'));
+  await handle(msgUpdate(OWNER, '-'));
+  assert.ok(lastTextTo(OWNER).includes('طلب معلق'), 'duplicate pending registration refused');
+  assert.equal(readRequests().filter((r) => r.source === 'telegram').length, 1, 'no duplicate request stored');
+
+  // A non-supervisor cannot approve.
+  await handle(cbUpdate(CUSTOMER, 'sup_approve:' + reqItem.id));
+  assert.ok(lastTextTo(CUSTOMER).includes('للمشرف فقط'), 'non-supervisor approval refused');
+  assert.equal(readRequests().find((r) => r.id === reqItem.id).status, 'new');
+
+  // Supervisor approves: office provisioned with a 30-day trial and the prepared link.
+  await handle(cbUpdate(SUPERVISOR, 'sup_joins'));
+  assert.ok(lastTextTo(SUPERVISOR).includes('صالون النور التجريبي'), 'supervisor joins list shows the request');
+  await handle(cbUpdate(SUPERVISOR, 'sup_approve:' + reqItem.id));
+  const approved = readRequests().find((r) => r.id === reqItem.id);
+  assert.equal(approved.status, 'converted');
+  const entity = bySlug(approved.convertedSlug);
+  assert.ok(entity, 'office entity created on approval');
+  assert.equal(entity.publicCode, reqItem.publicCode, 'prepared code kept after approval');
+  assert.equal(entity.telegramOwnerId, String(OWNER));
+  assert.equal(entity.subscription.state, 'trial', 'one free month starts at approval');
+  assert.ok(entity.subscription.trialEndsAt > entity.subscription.startedAt);
+  assert.ok(textsTo(OWNER).includes('/m/' + entity.publicCode), 'owner receives independent office link');
+  assert.ok(entity.slug.startsWith('office-'), 'generated office slug');
+
+  const officePage = await http('/m/' + entity.publicCode);
+  assert.equal(officePage.status, 302);
+  assert.equal(officePage.location, '/e/' + entity.slug);
+  const page = await http('/e/' + entity.slug);
+  assert.equal(page.status, 200);
+  assert.ok(page.text.includes('صالون النور التجريبي'), 'office page serves after approval');
+  assert.ok(page.text.includes('telegram-web-app.js'), 'booking page loads Telegram WebApp script');
+
+  await handle(msgUpdate(CUSTOMER, '/start office_' + entity.publicCode));
+  assert.ok(lastTextTo(CUSTOMER).includes('صالون النور التجريبي'), 'deep link opens the office for customers');
+
+  // Owner panel isolation: linked owner gets the panel, a stranger does not.
+  await handle(cbUpdate(OWNER, 'owner_panel'));
+  assert.ok(lastTextTo(OWNER).includes('صالون النور التجريبي'), 'owner panel opens for the linked owner');
+  await handle(cbUpdate(CUSTOMER, 'owner_panel'));
+  assert.ok(lastTextTo(CUSTOMER).includes('غير مربوط بمكتب'), 'stranger has no office panel');
+
+  // Owner adds and edits a service from Telegram only for their own office.
+  const store = entityStore(entity);
+  await handle(cbUpdate(OWNER, 'owner_add_service'));
+  await handle(msgUpdate(OWNER, 'خدمة اختبار البوت'));
+  await handle(msgUpdate(OWNER, '1234'));
+  await handle(msgUpdate(OWNER, '45'));
+  const added = store.sorted('services').find((s) => s.name === 'خدمة اختبار البوت');
+  assert.ok(added, 'service added from Telegram');
+  assert.equal(added.price, 1234);
+  assert.equal(added.duration, 45);
+  await handle(cbUpdate(OWNER, 'svc_price:' + added.id));
+  await handle(msgUpdate(OWNER, '2345'));
+  assert.equal(store.get('services', added.id).price, 2345, 'service price edited from Telegram');
+
+  // QR for the independent office link.
+  const photosBefore = photos.length;
+  await handle(cbUpdate(OWNER, 'owner_qr'));
+  assert.equal(photos.length, photosBefore + 1, 'QR photo sent');
+  assert.ok(photos[photos.length - 1].caption.includes('/m/' + entity.publicCode), 'QR caption carries the office link');
+  assert.ok(photos[photos.length - 1].bytes > 0);
+
+  // Booking from the Mini App: validated Telegram identity is stored, customer and owner are notified.
+  const sentBefore = sent.length;
+  const bookingRes = await http('/e/' + entity.slug + '/api/bookings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' },
+    body: JSON.stringify({
+      serviceId: added.id,
+      date: '2026-11-03',
+      start: 600,
+      customer: { name: 'زبون اختبار', phone: '+967777123456', email: '', notes: '' },
+      telegramInitData: makeInitData(CUSTOMER),
+    }),
+  });
+  assert.equal(bookingRes.status, 200, 'booking created: ' + bookingRes.text.slice(0, 200));
+  const stored = store.bookings.find((b) => b.serviceId === added.id);
+  assert.ok(stored, 'booking stored in the office tenant');
+  assert.equal(stored.telegramId, String(CUSTOMER), 'validated Telegram id stored on the booking');
+  assert.equal(stored.source, 'telegram');
+  const newTexts = sent.slice(sentBefore);
+  assert.ok(newTexts.some((m) => m.chatId === String(CUSTOMER) && m.text.includes('تم تأكيد حجزك')), 'customer Telegram confirmation sent');
+  assert.ok(newTexts.some((m) => m.chatId === String(OWNER) && m.text.includes('حجز جديد وصل لمكتبك')), 'office owner Telegram alert sent');
+  await handle(cbUpdate(CUSTOMER, 'customer_bookings'));
+  assert.ok(lastTextTo(CUSTOMER).includes('خدمة اختبار البوت'), 'customer sees their Telegram booking in chat');
+
+  // Subscription: price and wallet shown, payment report stays pending until supervisor extends.
+  await handle(cbUpdate(OWNER, 'owner_subscription'));
+  const subText = lastTextTo(OWNER);
+  assert.ok(subText.includes('5000 ريال'), 'subscription price shown');
+  assert.ok(subText.includes('773201030'), 'wallet number shown');
+  await handle(cbUpdate(OWNER, 'owner_paid'));
+  assert.equal(bySlug(entity.slug).subscription.paymentReview, 'pending', 'payment report recorded as pending');
+  assert.ok(textsTo(SUPERVISOR).includes('بلاغ تحويل اشتراك'), 'supervisor notified about payment report');
+  await handle(cbUpdate(SUPERVISOR, 'sup_extend:' + entity.id));
+  const afterExtend = bySlug(entity.slug);
+  assert.equal(afterExtend.subscription.state, 'active', 'supervisor extension activates the office');
+  assert.ok(afterExtend.subscription.paidUntil > afterExtend.subscription.trialEndsAt, 'paid period extends past the trial');
+  assert.equal(afterExtend.subscription.paymentReview, 'approved');
+
+  // Velid initData verify endpoint for Mini App pages.
+  const verify = await http('/api/telegram/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ initData: makeInitData(OWNER) }),
+  });
+  assert.equal(verify.status, 200);
+  assert.equal(verify.json.ok, true);
+  assert.equal(verify.json.office.slug, entity.slug);
+  const badVerify = await http('/api/telegram/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ initData: 'x=1' }),
+  });
+  assert.equal(badVerify.status, 401);
+
+  // Webhook secret is enforced when configured.
+  const noSecret = await http('/telegram/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(msgUpdate(SUPERVISOR, '/start')),
+  });
+  assert.equal(noSecret.status, 401, 'webhook without secret refused');
+  const withSecret = await http('/telegram/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-telegram-bot-api-secret-token': 'whsec-test' },
+    body: JSON.stringify(msgUpdate(SUPERVISOR, '/start')),
+  });
+  assert.equal(withSecret.status, 200);
+  assert.ok(lastTextTo(SUPERVISOR).includes('أهلا بك في حجز'), 'webhook update handled');
+
+  // Central manual conversion also starts the trial and keeps the prepared office link.
+  const joinForm = await http('/join', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      businessName: 'عيادة المراجعة اليدوية', type: 'dental_clinic', city: 'صنعاء',
+      requesterName: 'مالك العيادة', whatsapp: '+967777000222', services: 'معاينة وتنظيف', notes: '',
+    }).toString(),
+  });
+  assert.equal(joinForm.status, 200);
+  const webReq = readRequests().find((r) => r.businessName === 'عيادة المراجعة اليدوية');
+  assert.ok(webReq && webReq.source === 'web' && webReq.publicCode, 'web request carries prepared office code');
+  const login = await http('/api/central/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' },
+    body: JSON.stringify({ password: 'central-secret' }),
+  });
+  assert.equal(login.status, 200);
+  const centralCookie = (login.headers.get('set-cookie') || '').split(';')[0];
+  assert.ok(centralCookie, 'central session cookie issued');
+  const created = await http('/api/central/entities', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Hajz': '1', Cookie: centralCookie },
+    body: JSON.stringify({ name: 'عيادة المراجعة اليدوية', type: 'dental_clinic', slug: 'clinic-manual-test', address: 'صنعاء', whatsapp: '+967777000222', password: 'office-pass-123', tagline: 'معاينة وتنظيف' }),
+  });
+  assert.equal(created.status, 201, 'central entity created: ' + created.text.slice(0, 200));
+  assert.ok(created.json.publicCode && created.json.officeUrl === '/m/' + created.json.publicCode, 'central entity gets an office link');
+  const converted = await http('/api/central/join-requests/' + webReq.id, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Hajz': '1', Cookie: centralCookie },
+    body: JSON.stringify({ status: 'converted', slug: 'clinic-manual-test' }),
+  });
+  assert.equal(converted.status, 200);
+  const manual = bySlug('clinic-manual-test');
+  assert.equal(manual.publicCode, webReq.publicCode, 'manual conversion keeps the prepared office code');
+  assert.equal(manual.subscription.state, 'trial', 'manual conversion starts the free month');
+
+  // Pause hides the office from customers; expiry hides it too, while the owner web panel still opens.
+  await handle(cbUpdate(SUPERVISOR, 'sup_toggle:' + entity.id));
+  assert.equal(bySlug(entity.slug).status, 'suspended');
+  const pausedOffice = await http('/m/' + entity.publicCode);
+  assert.equal(pausedOffice.status, 503, 'paused office link stops showing the office');
+  await handle(cbUpdate(SUPERVISOR, 'sup_toggle:' + entity.id));
+  assert.equal(bySlug(entity.slug).status, 'active');
+  const paidUntilMs = Date.parse(bySlug(entity.slug).subscription.paidUntil);
+  clock = { date: '2026-12-25', minutes: 8 * 60, ms: paidUntilMs + 864e5 };
+  const expiredOffice = await http('/m/' + entity.publicCode);
+  assert.equal(expiredOffice.status, 503, 'expired office link shows unavailable');
+  const expiredPage = await http('/e/' + entity.slug);
+  assert.equal(expiredPage.status, 503, 'expired office page hidden from customers');
+  const expiredAdmin = await http('/e/' + entity.slug + '/admin');
+  assert.equal(expiredAdmin.status, 200, 'owner web panel still opens after expiry');
+  const home = await http('/');
+  assert.ok(!home.text.includes('data-slug="' + entity.slug + '"'), 'expired office hidden from the directory');
+});

@@ -21,6 +21,7 @@ const wa = require('./whatsapp');
 const mailer = require('./mailer');
 const push = require('./push');
 const backup = require('./backup');
+const telegram = require('./telegram');
 const { strings } = require('./i18n');
 const { renderBookingPage, renderManagePage, renderPoster, renderManifest } = require('./views');
 
@@ -144,7 +145,7 @@ function intlPhone(phone, shopWhatsapp) {
   return digits;
 }
 
-function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = null, branding = null, basePath = '' }) {
+function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = null, branding = null, basePath = '', telegramBotToken = '', onBookingCreated = null, telegramClient = null }) {
   const store = new Store(dataDir);
   if (basePath && store.db.publicUrl) {
     try {
@@ -221,6 +222,12 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     { key: 'reminder', defaultName: 'hajz_reminder', params: ['name', 'service', 'when', 'link'], sample: { en: 'Hi {{1}}, a reminder of your {{2}} tomorrow: {{3}}. Need to change it? {{4}}', ar: 'أهلًا يا {{1}}، بنذكرك بموعد {{2}} غدوة: {{3}}. تشتي تغيّره؟ {{4}}' } },
   ];
   const venue = () => [store.settings.address].filter(Boolean).join('');
+  const tgToken = telegramBotToken ? String(telegramBotToken) : String(process.env.TELEGRAM_BOT_TOKEN || '');
+  const tgInjected = telegramClient || null;
+  const tgClient = tgInjected || telegram.createTelegramClient({ token: tgToken });
+  const tgReady = !!tgToken || !!tgInjected;
+  const tgSend = (chatId, text) => { if (!chatId || !tgReady) return; try { Promise.resolve(tgClient.sendMessage(chatId, text)).catch(() => {}); } catch { /* ignore */ } };
+  const telegramIdFromInitData = (raw) => { const v = telegram.validateInitData(raw, tgToken); return v && v.user && v.user.id ? String(v.user.id) : ''; };
 
   /** The booking is confirmed: tell the customer once (WhatsApp API + email). */
   function sendConfirmation(b, base) {
@@ -233,6 +240,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
       const { html, text } = mailer.render({ brand: brand(), dir: t.dir, title, body: fill(t.mailConfirmedBody, { name: firstName(b.customer.name), service: b.serviceName, when: whenOf(b), with: b.staffName || '-', place: venue() || store.settings.name }), button: { label: t.mailManage, url }, footer: store.settings.address || '' });
       mailer.sendInBackground(store, { to: b.customer.email, subject: title, html, text, attachments: [{ filename: `booking-${b.no}.ics`, content: B.ics(b, store.settings, url), contentType: 'text/calendar' }] });
     }
+    if (b.telegramId) tgSend(b.telegramId, 'تم تأكيد حجزك في ' + store.settings.name + '\n' + b.serviceName + ' · ' + whenOf(b) + '\nلإدارة الحجز أو إلغائه افتح: ' + url);
     store.updateBooking(b.id, { confirmSent: true });
   }
 
@@ -265,7 +273,8 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     const waC = wa.cfgOf(store);
     const waOn = wa.ready(waC) && (waC.templates.reminder || {}).enabled;
     const mailOn = mailer.ready(mailer.cfgOf(store));
-    if (!waOn && !mailOn) return 0;
+    const tgOn = tgReady;
+    if (!waOn && !mailOn && !tgOn) return 0;
     const t = tx();
     let sent = 0;
     for (const b of store.bookings.filter((x) => x.date === tomorrow && x.status === 'confirmed' && !x.reminded)) {
@@ -276,6 +285,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
         const { html, text } = mailer.render({ brand: brand(), dir: t.dir, title, body: fill(t.mailReminderBody, { name: firstName(b.customer.name), service: b.serviceName, when: whenOf(b), place: venue() || store.settings.name }), button: { label: t.mailManage, url } });
         mailer.sendInBackground(store, { to: b.customer.email, subject: title, html, text });
       }
+      if (tgOn && b.telegramId) tgSend(b.telegramId, 'تذكير بموعدك غدًا\n' + B.reminderMessage(b, store.settings, url));
       b.reminded = true;
       sent++;
     }
@@ -390,9 +400,12 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
 
   api.post('/bookings', (req, res) => {
     if (bookLimited(req.ip)) return res.status(429).json({ error: 'rate_limited' });
-    const result = B.buildBooking(req.body || {}, store, { now: now() });
+    const body = req.body || {};
+    if (body.telegramInitData && !body.telegramId) { const tid = telegramIdFromInitData(body.telegramInitData); if (tid) body.telegramId = tid; }
+    const result = B.buildBooking(body, store, { now: now() });
     if (result.error) return res.status(result.error === 'slot_taken' ? 409 : 400).json(result);
     const b = store.addBooking(result.booking);
+    try { if (onBookingCreated) onBookingCreated(b, store.settings); } catch { /* telegram notify must never break booking */ }
     const text = B.bookingMessage(b, store.settings);
     rememberBase(req);
     notify.alertOwner(store, text, { url: `${baseUrl(req)}admin#home`, path: `${urlPrefix(req)}/admin#home` });

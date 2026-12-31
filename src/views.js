@@ -75,6 +75,8 @@ ${extra}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" id="font-css" href="${esc(fontHref(s.font, lang))}">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
 <link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}">
 <style id="vars">:root{--brand:${color};--font:${fontStack(s.font)}}</style>
 </head>`;

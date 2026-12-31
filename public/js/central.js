@@ -71,11 +71,15 @@
 
   function entityRow(v) {
     const name = esc(v.name);
+    const sub = v.subscription || {};
+    const subEnds = sub.endsAt ? String(sub.endsAt).slice(0, 10) : '';
+    const subLine = `${esc(sub.label || '')}${sub.daysLeft != null ? ` · باقي ${esc(sub.daysLeft)} يوم` : (subEnds ? ` · ينتهي ${esc(subEnds)}` : '')}${v.telegramLinked ? ' · تلغرام مربوط' : ''}${sub.paymentReview === 'pending' ? ' · بانتظار مراجعة الدفع' : ''}`;
+    const officeLine = v.officeUrl ? `<p style="margin:4px 0 10px"><span class="muted">الاشتراك:</span> ${subLine} · <span class="muted">رابط تطبيق المكتب المستقل:</span> <a href="${esc(v.officeUrl)}" target="_blank" rel="noopener" dir="ltr">${esc(v.officeUrl)}</a></p>` : '';
     return `<div class="entity" data-id="${esc(v.id)}">
       <div><b>${name}</b> <span class="muted">${esc(TYPE_LABELS[v.type] || v.type)}</span>
         ${v.demo ? '<span class="badge">تجريبي</span>' : ''}
         <span class="${v.status === 'suspended' ? 'status-off' : 'status-on'}">${v.status === 'suspended' ? 'موقوفة' : 'مفعّلة'}</span></div>
-      <p class="muted" style="margin:4px 0 10px"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.url)}</a> · ${v.servicesCount} خدمة${v.address ? ` · ${esc(v.address)}` : ''}</p>
+      <p class="muted" style="margin:4px 0 10px"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.url)}</a> · ${v.servicesCount} خدمة${v.address ? ` · ${esc(v.address)}` : ''}</p>${officeLine}
       <form class="edit row">
         <label class="field">اسم الجهة<input name="name" value="${name}"></label>
         <label class="field">العنوان<input name="address" value="${esc(v.address || '')}"></label>
@@ -88,6 +92,8 @@
       </form>
       <div class="row" style="margin-top:10px">
         <button type="button" class="btn ghost sm" data-copy-link>نسخ رابط الجهة</button>
+        <button type="button" class="btn ghost sm" data-copy-office>نسخ رابط تطبيق المكتب</button>
+        <button type="button" class="btn ghost sm" data-act="extend">تفعيل 30 يوم بعد مراجعة الدفع</button>
         <button type="button" class="btn ghost sm" data-act="toggle">${v.status === 'suspended' ? 'تفعيل' : 'إيقاف'}</button>
         <button type="button" class="btn danger sm" data-act="delete">حذف الجهة</button>
       </div>
@@ -97,7 +103,8 @@
   function joinRequestRow(v) {
     const waDigits = String(v.whatsapp || '').replace(/[^\d]/g, '');
     const created = esc(String(v.createdAt || '').replace('T', ' ').slice(0, 16));
-    const statusLabel = v.status === 'converted' ? 'تمت إضافتها كجهة' : (v.status === 'reviewed' ? 'تمت المراجعة' : 'جديد');
+    const statusLabel = v.status === 'converted' ? 'تمت إضافتها كجهة' : (v.status === 'reviewed' ? 'تمت المراجعة' : (v.status === 'rejected' ? 'مرفوض' : 'جديد'));
+        const sourceLine = `<p style="margin:4px 0"><span class="muted">المصدر:</span> ${v.source === 'telegram' ? 'تلغرام' : 'الموقع'}${v.publicCode ? ` · <span class="muted">رابط تطبيق المكتب الجاهز:</span> <span dir="ltr">/m/${esc(v.publicCode)}</span>` : ''}</p>`;
     const convertedLine = v.status === 'converted' && v.convertedSlug
       ? `<p style="margin:4px 0"><span class="muted">رابط الجهة:</span> <a href="/e/${esc(v.convertedSlug)}" target="_blank" rel="noopener" dir="ltr">/e/${esc(v.convertedSlug)}</a></p>`
       : '';
@@ -110,6 +117,7 @@
       <p style="margin:4px 0"><span class="muted">صاحب الطلب:</span> ${esc(v.requesterName || '')}</p>
       ${v.services ? `<p style="margin:4px 0"><span class="muted">الخدمات:</span> ${esc(v.services)}</p>` : ''}
       ${v.notes ? `<p style="margin:4px 0"><span class="muted">ملاحظات:</span> ${esc(v.notes)}</p>` : ''}
+      ${sourceLine}
       ${convertedLine}
       <div class="row" style="margin-top:10px">
         ${v.status === 'converted' ? '' : `<button type="button" class="btn ghost sm" data-join-convert>حوّله لجهة</button><button type="button" class="btn ghost sm" data-join-toggle>${v.status === 'reviewed' ? 'إرجاع كجديد' : 'تعليم كتمت المراجعة'}</button>`}
@@ -236,6 +244,20 @@
         try { await navigator.clipboard.writeText(url); copyBtn.textContent = 'نُسخ الرابط'; }
         catch { prompt('انسخ رابط الجهة:', url); }
       });
+      const copyOfficeBtn = row.querySelector('[data-copy-office]');
+      if (copyOfficeBtn) copyOfficeBtn.addEventListener('click', async () => {
+        const url = window.location.origin + (view.officeUrl || view.url);
+        try { await navigator.clipboard.writeText(url); copyOfficeBtn.textContent = 'نُسخ رابط التطبيق'; }
+        catch { prompt('انسخ رابط تطبيق المكتب:', url); }
+      });
+      const extendBtn = row.querySelector('[data-act="extend"]');
+      if (extendBtn) extendBtn.addEventListener('click', async () => {
+        if (!confirm('تفعيل 30 يوم لهذا المكتب بعد مراجعة تحويل 5000 ريال يدويا؟')) return;
+        try {
+          await api('PUT', `/api/central/entities/${encodeURIComponent(id)}`, { subscriptionAction: 'extend30' });
+          renderPanel();
+        } catch (err) { showError(err); }
+      });
       row.querySelector('.edit').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -284,7 +306,7 @@
         f.password.value = '';
         const note = document.getElementById('convert-note');
         if (note) {
-          note.textContent = 'حوّلت طلب «' + (view.businessName || '') + '» — راجع البيانات، اكتب كلمة مرور لوحة الجهة بنفسك واضغط «إضافة جهة». ما بينشأ شي قبل ما تضغطها.';
+          note.textContent = 'حوّلت طلب «' + (view.businessName || '') + '» — راجع البيانات، اكتب كلمة مرور لوحة الجهة بنفسك واضغط «إضافة جهة». ما بينشأ شي قبل ما تضغطها. بعد التفعيل تبدأ تجربة مجانية 30 يوم ويجهز رابط تطبيق المكتب المستقل.';
           note.hidden = false;
         }
         f.scrollIntoView({ behavior: 'smooth', block: 'start' });

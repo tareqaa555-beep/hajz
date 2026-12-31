@@ -242,6 +242,7 @@
           date: state.date,
           start: state.start,
           customer: { name: f.name, phone: f.phone, email: f.email, notes: f.notes },
+          telegramInitData: (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || undefined,
         });
         storage.set(CUSTOMER_KEY, { name: f.name, phone: f.phone, email: f.email || '' });
         renderDone();

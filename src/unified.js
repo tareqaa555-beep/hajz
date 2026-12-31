@@ -22,9 +22,10 @@ const { validTimezone } = require('./schedule');
 const { hueFor } = require('./theme');
 const { LANGS } = require('./i18n');
 const QRCode = require('qrcode');
+const tg = require('./telegram');
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
-const RESERVED = new Set(['admin', 'e', 'api', 'b', 'hub', 'uploads', 'www', 'app', 'mail', 'static', 'cdn', 'ftp', 'ns1', 'ns2', 'central', 'join']);
+const RESERVED = new Set(['admin', 'e', 'api', 'b', 'hub', 'uploads', 'www', 'app', 'mail', 'static', 'cdn', 'ftp', 'ns1', 'ns2', 'central', 'join', 'm', 'telegram']);
 const CITY_TYPES = ['men_salon', 'women_salon', 'dental_clinic', 'doctor_clinic', 'park_chalet', 'hotel', 'travel_tourism', 'transport', 'coach', 'other'];
 const TYPE_LABELS = { men_salon: 'صالون تجميل رجالي', women_salon: 'صالون تجميل نسائي', dental_clinic: 'عيادة أسنان', doctor_clinic: 'عيادة أطباء', park_chalet: 'منتزه وشاليهات', hotel: 'فندق', travel_tourism: 'مكتب سفريات وسياحة', transport: 'خدمات نقل', coach: 'مدرب / كوتش', other: 'خدمات أخرى' };
 const LEGACY_TYPE_ALIASES = { barber: 'men_salon', salon: 'women_salon', clinic: 'doctor_clinic' };
@@ -283,6 +284,80 @@ function createUnifiedApp(o = {}) {
     }
   }
 
+
+  // ---------- Telegram bot + office subscriptions ----------
+  const telegramToken = o.telegramBotToken !== undefined ? String(o.telegramBotToken || '') : String(process.env.TELEGRAM_BOT_TOKEN || '');
+  const telegramClient = o.telegramClient || tg.createTelegramClient({ token: telegramToken });
+  const hasCustomTelegramClient = !!o.telegramClient;
+  const supervisorIds = tg.parseSupervisorIds(o.supervisorIds !== undefined ? o.supervisorIds : process.env.TELEGRAM_SUPERVISOR_IDS);
+  const publicBaseUrl = String(o.publicBaseUrl !== undefined ? (o.publicBaseUrl || '') : (process.env.PUBLIC_URL || process.env.HAJZ_PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : ''))).replace(/\/+$/, '');
+  const absUrl = (req, pth) => { if (publicBaseUrl) return publicBaseUrl + pth; try { return req ? (req.protocol + '://' + req.get('host') + pth) : pth; } catch { return pth; } };
+  const isSupervisor = (id) => supervisorIds.has(String(id == null ? '' : id));
+  const subNowMs = () => { try { const c = clock ? clock() : null; if (c && c.ms) return Number(c.ms); } catch { /* fall through */ } return Date.now(); };
+  const addDaysIso = (baseIso, days) => { const t = baseIso ? Date.parse(baseIso) : NaN; const from = Number.isFinite(t) ? t : subNowMs(); return new Date(from + days * 864e5).toISOString(); };
+  function generatePublicCode() {
+    let code = '';
+    do { code = 'm' + crypto.randomBytes(6).toString('hex'); } while (db.entities.some((e) => e.publicCode === code) || readJoinRequests().some((r) => r.publicCode === code));
+    return code;
+  }
+  function ensureOfficeFields(entity) {
+    let changed = false;
+    if (!entity.publicCode) { entity.publicCode = generatePublicCode(); changed = true; }
+    if (!entity.subscription || typeof entity.subscription !== 'object') { entity.subscription = { state: 'legacy_active' }; changed = true; }
+    return changed;
+  }
+  function subscriptionView(entity) {
+    const sub = entity.subscription && typeof entity.subscription === 'object' ? entity.subscription : { state: 'legacy_active' };
+    const now = subNowMs();
+    let state = sub.state || 'legacy_active';
+    const endsAt = sub.paidUntil || sub.trialEndsAt || '';
+    const endsMs = endsAt ? Date.parse(endsAt) : NaN;
+    if ((state === 'trial' || state === 'active' || state === 'legacy_active') && Number.isFinite(endsMs) && now >= endsMs) state = 'expired';
+    const daysLeft = Number.isFinite(endsMs) ? Math.max(0, Math.ceil((endsMs - now) / 864e5)) : null;
+    const labels = { legacy_active: 'مفعّل', active: 'اشتراك مفعّل', trial: 'تجربة مجانية', expired: 'منتهي', awaiting_payment: 'بانتظار مراجعة الدفع', paused: 'موقوف' };
+    return { state, label: labels[state] || state, endsAt: endsAt || '', daysLeft, paymentReview: sub.paymentReview || '', trialEndsAt: sub.trialEndsAt || '', paidUntil: sub.paidUntil || '' };
+  }
+  function subscriptionVisible(entity) {
+    if (entity.status === 'suspended') return false;
+    const v = subscriptionView(entity);
+    return v.state === 'legacy_active' || v.state === 'active' || v.state === 'trial';
+  }
+  function startTrial(entity) {
+    const nowIso = new Date(subNowMs()).toISOString();
+    entity.subscription = { state: 'trial', startedAt: nowIso, trialEndsAt: addDaysIso(nowIso, 30), paymentReview: '' };
+  }
+  function extendSubscription30(entity) {
+    const v = subscriptionView(entity);
+    const base = v.endsAt || new Date(subNowMs()).toISOString();
+    const paidUntil = addDaysIso(base, 30);
+    entity.subscription = { ...(entity.subscription || {}), state: 'active', paidUntil, paymentReview: 'approved', lastExtendedAt: new Date(subNowMs()).toISOString() };
+    if (entity.status === 'suspended') entity.status = 'active';
+    return paidUntil;
+  }
+  function entityByTelegramOwner(id) {
+    if (id == null || id === '') return null;
+    return db.entities.find((e) => String(e.telegramOwnerId || '') === String(id)) || null;
+  }
+  function entityByPublicCode(code) {
+    return db.entities.find((e) => e.publicCode === code) || null;
+  }
+  async function notifyTelegram(chatId, text, opts) {
+    if (!chatId || (!telegramClient.configured && !hasCustomTelegramClient)) return false;
+    try { await telegramClient.sendMessage(chatId, text, opts || {}); return true; } catch { return false; }
+  }
+  function notifyOwnerNewBooking(entityRef, booking, settings) {
+    let entity = entityRef;
+    try { entity = byId(entityRef.id) || entityRef; } catch { /* use given entity */ }
+    const target = entity.telegramChatId || entity.telegramOwnerId;
+    if (!target || !booking || !entity) return;
+    const lines = B.bookingMessage(booking, settings).replace(/\*/g, '').split('\n').slice(0, 14);
+    const rows = [];
+    const homeUrl = absUrl(null, '/');
+    if (homeUrl.startsWith('https://')) rows.push([tg.webAppButton('لوحة مكتبي في حجز', absUrl(null, '/e/' + entity.slug)), tg.webAppButton('احجز الآن', homeUrl)]);
+    rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
+    notifyTelegram(target, 'حجز جديد وصل لمكتبك\n' + lines.join('\n'), { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+
   // ---------- tenant apps (the existing single-business app, per entity) ----------
   const apps = new Map();
   function appFor(entity) {
@@ -293,6 +368,9 @@ function createUnifiedApp(o = {}) {
         quiet: true,
         clock,
         basePath: `/e/${entity.slug}`,
+        telegramBotToken: telegramToken,
+        telegramClient,
+        onBookingCreated: (booking, settings) => { try { notifyOwnerNewBooking(entity, booking, settings); } catch { /* never break booking */ } },
       });
       apps.set(entity.id, app);
     }
@@ -357,7 +435,9 @@ function createUnifiedApp(o = {}) {
       save();
     }
   }
-  save();
+  let officeFieldsChanged = false;
+  for (const entity of db.entities) { if (ensureOfficeFields(entity)) officeFieldsChanged = true; }
+  if (officeFieldsChanged) save();
 
   // ---------- public views of an entity ----------
   function openStatusFor(settings) {
@@ -392,6 +472,10 @@ function createUnifiedApp(o = {}) {
       typeLabel: TYPE_LABELS[entity.type] || TYPE_LABELS.other,
       section: sectionFor(entity.type),
       url: `/e/${entity.slug}`,
+      officeUrl: `/m/${entity.publicCode || ''}`,
+      publicCode: entity.publicCode || '',
+      subscription: subscriptionView(entity),
+      telegramLinked: !!entity.telegramOwnerId,
       servicesCount: services.length,
       services: services.slice(0, 2).map((x) => x.name),
       minPrice: (() => { const ps = services.map((x) => Number(x.price)).filter((n) => Number.isFinite(n) && n > 0); return ps.length ? Math.min(...ps) : null; })(),
@@ -402,7 +486,7 @@ function createUnifiedApp(o = {}) {
   }
 
   async function renderDirectory(req) {
-    const views = sortedEntities().filter((e) => e.status !== 'suspended').map(publicView);
+    const views = sortedEntities().filter((e) => e.status !== 'suspended' && subscriptionVisible(e)).map(publicView);
     const absoluteUrl = (pth) => {
       try { return `${req.protocol}://${req.get('host')}${pth}`; } catch { return pth; }
     };
@@ -479,6 +563,8 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 <meta name="theme-color" content="#C2451E">
 <link rel="icon" href="/img/icon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
@@ -1200,6 +1286,8 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     list.push({
       id: crypto.randomBytes(8).toString('hex'),
       ...checked.value,
+      source: 'web',
+      publicCode: generatePublicCode(),
       status: 'new',
       createdAt: new Date().toISOString(),
     });
@@ -1240,6 +1328,18 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     return res.redirect(`/e/${found.entity.slug}/b/${encodeURIComponent(req.params.token)}${qs}`);
   });
 
+  app.get('/m/:code', (req, res) => {
+    const entity = entityByPublicCode(req.params.code);
+    if (!entity) return res.status(404).type('html').send(simplePage('حجز', '<h1>ما لقينا هذا المكتب</h1><p>تأكد من الرابط، أو ارجع إلى <a href="/">دليل حجز</a></p>'));
+    if (entity.status === 'suspended' || !subscriptionVisible(entity)) {
+      const v = subscriptionView(entity);
+      res.status(503).set('Retry-After', '3600').type('html');
+      return res.send(simplePage('غير متاح', '<h1>هذا المكتب غير متاح للزبائن ذلحين</h1><p>' + esc(v.label) + '</p><p>ارجع إلى <a href="/">دليل حجز</a></p>'));
+    }
+    const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+    return res.redirect(302, `/e/${entity.slug}${qs}`);
+  });
+
   app.get('/admin/poster', (req, res) => {
     const first = sortedEntities().find((e) => e.status !== 'suspended') || sortedEntities()[0];
     if (!first) return res.status(404).type('text').send('Not found');
@@ -1270,6 +1370,15 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
       res.status(503).set('Retry-After', '3600').type('html');
       return res.send(simplePage('غير متاح', `<div style="font-size:52px">🔒</div><h1>هذه الصفحة غير متاحة ذلحين</h1><p>ارجع إلى <a href="/">دليل حجز</a></p>`));
     }
+    if (!subscriptionVisible(entity)) {
+      const rest = String(req.url || '/');
+      const ownerPath = rest.startsWith('/admin') || rest.startsWith('/api/admin') || rest.startsWith('/api/state') || rest.startsWith('/api/login') || rest.startsWith('/api/logout') || rest.startsWith('/api/setup') || rest.startsWith('/api/i18n/') || rest.startsWith('/js/') || rest.startsWith('/css/') || rest.startsWith('/img/') || rest.startsWith('/uploads/') || rest.startsWith('/manifest');
+      if (!ownerPath) {
+        const v = subscriptionView(entity);
+        res.status(503).set('Retry-After', '3600').type('html');
+        return res.send(simplePage('غير متاح', '<h1>هذا المكتب غير متاح للزبائن ذلحين</h1><p>' + esc(v.label) + '</p><p>ارجع إلى <a href="/">دليل حجز</a></p>'));
+      }
+    }
     // Bare /e/<slug> (no trailing slash): the remainder is '/', but
     // serve-static inside the tenant app keys its directory redirect off
     // originalUrl and 301s to /e/<slug>/. Canonicalize originalUrl here so
@@ -1282,6 +1391,707 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     }
     return appFor(entity)(req, res, next);
   });
+
+  // ---------- Telegram bot: customer door + office panel + supervisor ----------
+  const telegramWebhookSecret = String(o.telegramWebhookSecret !== undefined ? (o.telegramWebhookSecret || '') : (process.env.TELEGRAM_WEBHOOK_SECRET || ''));
+  const telegramStateFile = path.join(dataDir, 'telegram-state.json');
+  function readTelegramState() {
+    try { const d = readJson(telegramStateFile); if (d && typeof d === 'object') return d; } catch { /* start fresh */ }
+    return { conversations: {}, offset: 0 };
+  }
+  const telegramState = readTelegramState();
+  if (!telegramState.conversations || typeof telegramState.conversations !== 'object') telegramState.conversations = {};
+  if (!Number.isInteger(telegramState.offset)) telegramState.offset = 0;
+  const saveTelegramState = () => { try { writeJsonAtomic(telegramStateFile, telegramState); } catch { /* best effort */ } };
+  const convKey = (chatId, userId) => `${chatId}:${userId}`;
+  const getConv = (key) => telegramState.conversations[key] || null;
+  const setConv = (key, value) => { if (value) telegramState.conversations[key] = value; else delete telegramState.conversations[key]; saveTelegramState(); };
+  const botEnabled = () => !!telegramToken || hasCustomTelegramClient || !!(telegramClient && telegramClient.configured);
+  const updateUser = (u) => (u && u.message && u.message.from) || (u && u.callback_query && u.callback_query.from) || {};
+  const updateChatId = (u) => {
+    try {
+      return (u.message && u.message.chat && u.message.chat.id)
+        || (u.callback_query && u.callback_query.message && u.callback_query.message.chat && u.callback_query.message.chat.id)
+        || (u.callback_query && u.callback_query.from && u.callback_query.from.id)
+        || (u.message && u.message.from && u.message.from.id) || null;
+    } catch { return null; }
+  };
+  async function botSend(chatId, text, opts = {}) {
+    if (!chatId) return false;
+    try { await telegramClient.sendMessage(chatId, text, opts); return true; } catch { return false; }
+  }
+  async function botEdit(chatId, messageId, text, opts = {}) {
+    if (!chatId || !messageId || !telegramClient.editMessageText) return false;
+    try { await telegramClient.editMessageText(chatId, messageId, text, opts); return true; } catch { return false; }
+  }
+  async function botAnswer(id, text) {
+    if (!id || !telegramClient.answerCallbackQuery) return;
+    try { await telegramClient.answerCallbackQuery(id, text); } catch { /* ignore */ }
+  }
+  async function botReply(update, text, opts = {}) {
+    const cb = update && update.callback_query;
+    const chatId = updateChatId(update);
+    if (cb && cb.message && cb.message.message_id) {
+      if (await botEdit(chatId, cb.message.message_id, text, opts)) return true;
+    }
+    return botSend(chatId, text, opts);
+  }
+  const shortDate = (iso) => String(iso || '').slice(0, 10);
+  const BOOKING_STATUS_AR = { pending: 'بانتظار التأكيد', confirmed: 'مؤكد', completed: 'تم', noshow: 'لم يحضر', cancelled: 'ملغي' };
+  const bookingLine = (b) => `#${b.no || ''} ${b.serviceName || 'خدمة'} · ${b.date || ''} ${B.timeLabel(Number(b.start) || 0, 'ar')} · ${BOOKING_STATUS_AR[b.status] || b.status || ''}${b.customer && b.customer.name ? ' · ' + b.customer.name : ''}`;
+  const moneyLabel = (settings, amount) => `${Number(amount) || 0} ${settings.currency || 'YER'}`;
+  const canWebApp = (url) => typeof url === 'string' && url.startsWith('https://');
+  const homeAbs = () => absUrl(null, '/');
+  const officeAbs = (entity) => absUrl(null, '/m/' + entity.publicCode);
+  const pageAbs = (entity) => absUrl(null, '/e/' + entity.slug);
+  const adminAbs = (entity) => absUrl(null, '/e/' + entity.slug + '/admin');
+  function ownerEntityFor(userId, chatId) {
+    return entityByTelegramOwner(userId) || entityByTelegramOwner(chatId)
+      || db.entities.find((e) => String(e.telegramChatId || '') === String(chatId || '')) || null;
+  }
+  function ownerStore(entity) { try { return storeFor(entity); } catch { return null; } }
+  function subscriptionText(entity) {
+    const v = subscriptionView(entity);
+    let s = v.label;
+    if (v.endsAt) s += ` · ينتهي ${shortDate(v.endsAt)}`;
+    if (v.daysLeft != null) s += ` · باقي ${v.daysLeft} يوم`;
+    if (v.paymentReview === 'pending') s += ' · بانتظار مراجعة الدفع';
+    return s;
+  }
+  function mainKeyboard(userId) {
+    const rows = [];
+    const home = homeAbs();
+    if (canWebApp(home)) rows.push([tg.webAppButton('احجز الآن', home)]);
+    rows.push([tg.callbackButton('حجوزاتي', 'customer_bookings'), tg.callbackButton('الأقسام', 'customer_sections')]);
+    if (ownerEntityFor(userId, userId)) rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
+    rows.push([tg.callbackButton('سجل مكتبك في حجز', 'register_office')]);
+    if (isSupervisor(userId)) rows.push([tg.callbackButton('لوحة المشرف', 'sup_menu')]);
+    return tg.inlineKeyboard(rows);
+  }
+  async function sendMainMenu(update, intro) {
+    const user = updateUser(update);
+    const text = (intro ? intro + '\n\n' : '') + 'أهلا بك في حجز\nاختر الجهة واحجز موعدك بدون تسجيل، أو افتح حجز كامل من زر احجز الآن.';
+    return botReply(update, text, { replyMarkup: mainKeyboard(user.id) });
+  }
+  async function sendCustomerBookings(update) {
+    const user = updateUser(update);
+    const uid = String(user.id || '');
+    const found = [];
+    if (uid) {
+      for (const entity of sortedEntities()) {
+        let store = null;
+        try { store = storeFor(entity); } catch { continue; }
+        for (const b of store.bookings || []) {
+          if (String(b.telegramId || '') === uid) found.push({ entity, settings: store.settings, booking: b });
+        }
+      }
+    }
+    found.sort((x, y) => String(y.booking.date || '').localeCompare(String(x.booking.date || '')) || ((Number(y.booking.start) || 0) - (Number(x.booking.start) || 0)));
+    if (!found.length) return botReply(update, 'ما عندك حجوزات مسجلة من تلغرام بعد.\nاحجز من زر احجز الآن وبيظهر حجزك هنا.', { replyMarkup: mainKeyboard(user.id) });
+    const lines = found.slice(0, 10).map(({ entity, settings, booking }) => `${settings.name || entity.slug}\n${bookingLine(booking)}\n${absUrl(null, `/e/${entity.slug}/b/${booking.token}`)}`);
+    return botReply(update, 'حجوزاتك من تلغرام:\n\n' + lines.join('\n\n'), { replyMarkup: mainKeyboard(user.id) });
+  }
+  async function sendSections(update) {
+    const views = sortedEntities().filter((e) => e.status !== 'suspended' && subscriptionVisible(e)).map(publicView);
+    const counts = {};
+    for (const v of views) counts[v.section.title] = (counts[v.section.title] || 0) + 1;
+    const lines = Object.keys(counts).map((k) => `${k}: ${counts[k]}`);
+    const rows = [];
+    const home = homeAbs();
+    if (canWebApp(home)) rows.push([tg.webAppButton('شوف الجهات واحجز', home)]);
+    rows.push([tg.callbackButton('حجوزاتي', 'customer_bookings')]);
+    return botReply(update, 'أقسام حجز:\n' + (lines.length ? lines.join('\n') : 'ما في جهات ظاهرة ذلحين'), { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function sendOfficeDeepLink(update, code) {
+    const entity = entityByPublicCode(String(code || ''));
+    if (!entity || entity.status === 'suspended' || !subscriptionVisible(entity)) {
+      return botReply(update, 'هذا المكتب غير متاح للزبائن ذلحين، أو الرابط غير صحيح.', { replyMarkup: mainKeyboard(updateUser(update).id) });
+    }
+    const store = ownerStore(entity);
+    const name = store && store.settings ? store.settings.name : entity.slug;
+    const rows = [];
+    const url = officeAbs(entity);
+    if (canWebApp(url)) rows.push([tg.webAppButton('احجز عند ' + name, url)]);
+    rows.push([tg.callbackButton('حجوزاتي', 'customer_bookings')]);
+    return botReply(update, `${name}\n${TYPE_LABELS[entity.type] || ''}\nافتح صفحة المكتب واحجز خدمتك بدون تسجيل.`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  function ownerKeyboard(entity) {
+    const rows = [];
+    const office = officeAbs(entity);
+    if (canWebApp(office)) rows.push([tg.webAppButton('تطبيق مكتبي للزبائن', office)]);
+    const admin = adminAbs(entity);
+    if (canWebApp(admin)) rows.push([tg.webAppButton('لوحة الحجز الكاملة', admin)]);
+    rows.push([tg.callbackButton('خدماتي', 'owner_services'), tg.callbackButton('خدمة جديدة', 'owner_add_service')]);
+    rows.push([tg.callbackButton('آخر الحجوزات', 'owner_bookings'), tg.callbackButton('إعدادات المكتب', 'owner_settings')]);
+    rows.push([tg.callbackButton('رابط المكتب و QR', 'owner_app'), tg.callbackButton('الاشتراك', 'owner_subscription')]);
+    rows.push([tg.callbackButton('الرئيسية', 'customer_home')]);
+    return tg.inlineKeyboard(rows);
+  }
+  function sendOwnerPanel(update, entity) {
+    const store = ownerStore(entity);
+    const s = store ? store.settings : { name: entity.slug };
+    const services = store ? store.sorted('services') : [];
+    const bookings = store ? store.bookings : [];
+    const pending = bookings.filter((b) => b.status === 'pending').length;
+    const text = `${s.name || entity.slug}\n${TYPE_LABELS[entity.type] || ''} · ${subscriptionText(entity)}\nالخدمات: ${services.length} · الحجوزات الكلية: ${bookings.length} · بانتظار التأكيد: ${pending}\nرابط مكتبك المستقل: ${officeAbs(entity)}`;
+    return botReply(update, text, { replyMarkup: ownerKeyboard(entity) });
+  }
+  function notifySupervisors(text, rows) {
+    for (const id of supervisorIds) botSend(id, text, { replyMarkup: rows ? tg.inlineKeyboard(rows) : undefined });
+  }
+  function notifyOfficeActivated(entity, intro) {
+    const target = entity.telegramChatId || entity.telegramOwnerId;
+    if (!target) return;
+    const rows = [];
+    const office = officeAbs(entity);
+    if (canWebApp(office)) rows.push([tg.webAppButton('تطبيق مكتبي', office)]);
+    rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
+    botSend(target, `${intro || 'تم اعتماد مكتبك في حجز'}\nالحالة: ${subscriptionText(entity)}\nرابط تطبيق مكتبك المستقل: ${officeAbs(entity)}\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  const digitsOnly = (v) => String(v || '').replace(/\D/g, '');
+  const phoneKey = (v) => { let d = digitsOnly(v); if (d.startsWith('967')) d = d.slice(3); if (d.startsWith('0')) d = d.slice(1); return d; };
+  const nameKey = (v) => clean(v, 120).toLowerCase();
+  function pendingDuplicate(data) {
+    const nk = nameKey(data.businessName);
+    const pk = phoneKey(data.whatsapp);
+    if (!nk && !pk) return null;
+    return readJoinRequests().find((r) => (r.status === 'new' || r.status === 'reviewed') && ((nk && nameKey(r.businessName) === nk) || (pk && phoneKey(r.whatsapp) === pk))) || null;
+  }
+  function typeKeyboard() {
+    const rows = [];
+    for (let i = 0; CITY_TYPES.length > i; i += 2) rows.push(CITY_TYPES.slice(i, i + 2).map((t) => tg.callbackButton(TYPE_LABELS[t] || t, `reg_type:${t}`)));
+    rows.push([tg.callbackButton('إلغاء', 'cancel_flow')]);
+    return tg.inlineKeyboard(rows);
+  }
+  function notifySupervisorsNewRequest(item) {
+    notifySupervisors(`طلب إضافة مكتب جديد في حجز\n${item.businessName} · ${TYPE_LABELS[item.type] || item.type}\n${item.city || ''} · واتساب ${item.whatsapp || ''}\nصاحب الطلب: ${item.requesterName || ''}\nالخدمات: ${item.services || ''}`, [[tg.callbackButton('اعتماد المكتب', 'sup_approve:' + item.id), tg.callbackButton('رفض', 'sup_reject:' + item.id)]]);
+  }
+  async function startRegistration(update) {
+    const user = updateUser(update);
+    const chatId = updateChatId(update);
+    const nameHint = [user.first_name, user.last_name].filter(Boolean).join(' ');
+    setConv(convKey(chatId, user.id), { kind: 'register', step: 'businessName', data: { requesterName: nameHint } });
+    return botReply(update, 'تسجيل مكتب جديد في حجز\nاكتب اسم المكتب أو الجهة:', { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('إلغاء', 'cancel_flow')]]) });
+  }
+  async function finalizeRegistration(update, data) {
+    const user = updateUser(update);
+    const chatId = updateChatId(update);
+    const key = convKey(chatId, user.id);
+    const checked = validateJoinRequest(data);
+    if (checked.error) {
+      setConv(key, { kind: 'register', step: 'businessName', data: { requesterName: data.requesterName || '' } });
+      return botReply(update, 'تعذر إكمال التسجيل: ' + checked.error + '\nاكتب اسم المكتب من جديد:');
+    }
+    if (pendingDuplicate(checked.value)) {
+      setConv(key, null);
+      return botReply(update, 'عندنا طلب معلق بنفس اسم المكتب أو رقم الواتساب، وبيتم مراجعته من المشرف. ما سوينا طلب ثاني.', { replyMarkup: mainKeyboard(user.id) });
+    }
+    const list = readJoinRequests();
+    const item = {
+      id: crypto.randomBytes(8).toString('hex'),
+      ...checked.value,
+      source: 'telegram',
+      publicCode: generatePublicCode(),
+      telegramOwnerId: String(user.id),
+      telegramChatId: String(chatId),
+      status: 'new',
+      createdAt: new Date(subNowMs()).toISOString(),
+    };
+    list.push(item);
+    saveJoinRequests(list);
+    setConv(key, null);
+    notifySupervisorsNewRequest(item);
+    return botReply(update, `تم استلام طلب مكتبك «${item.businessName}» وهو بانتظار اعتماد المشرف.\nرابط تطبيق مكتبك المستقل بيجهز: ${absUrl(null, '/m/' + item.publicCode)}\nما يظهر للزبائن إلا بعد الاعتماد.`, { replyMarkup: mainKeyboard(user.id) });
+  }
+  async function handleConversation(update, conv) {
+    const user = updateUser(update);
+    const chatId = updateChatId(update);
+    const key = convKey(chatId, user.id);
+    const text = clean(update.message ? update.message.text : '', 600);
+    if (conv.kind === 'register') {
+      const data = { ...(conv.data || {}) };
+      if (conv.step === 'businessName') {
+        if (2 > text.length) return botReply(update, 'اكتب اسم المكتب لو سمحت:');
+        data.businessName = text; conv.step = 'type'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'اختر نوع المكتب:', { replyMarkup: typeKeyboard() });
+      }
+      if (conv.step === 'type') {
+        const type = normalizeEntityType(text) || CITY_TYPES.find((t) => TYPE_LABELS[t] === text) || null;
+        if (!type) return botReply(update, 'اختر نوع المكتب من الأزرار:', { replyMarkup: typeKeyboard() });
+        data.type = type; conv.step = 'city'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'اكتب المدينة أو العنوان:');
+      }
+      if (conv.step === 'city') {
+        if (2 > text.length) return botReply(update, 'اكتب المدينة أو العنوان لو سمحت:');
+        data.city = text; conv.step = 'whatsapp'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'اكتب رقم واتساب للتواصل:');
+      }
+      if (conv.step === 'whatsapp') {
+        const whatsapp = text.replace(/[\s()-]/g, '');
+        if (!/^\+?\d{8,15}$/.test(whatsapp)) return botReply(update, 'اكتب رقم واتساب صحيح للتواصل:');
+        data.whatsapp = whatsapp; conv.step = 'requesterName'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'اكتب اسم صاحب الطلب، أو أرسل - لاستخدام اسمك من تلغرام:');
+      }
+      if (conv.step === 'requesterName') {
+        data.requesterName = text === '-' ? (data.requesterName || [user.first_name, user.last_name].filter(Boolean).join(' ')) : text;
+        if (2 > String(data.requesterName || '').length) return botReply(update, 'اكتب اسم صاحب الطلب لو سمحت:');
+        conv.step = 'services'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'اكتب نبذة مختصرة عن الخدمات:');
+      }
+      if (conv.step === 'services') {
+        if (3 > text.length) return botReply(update, 'اكتب نبذة مختصرة عن الخدمات:');
+        data.services = text; conv.step = 'notes'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'ملاحظات اختيارية؟ اكتبها أو أرسل - بدون ملاحظات:');
+      }
+      data.notes = text === '-' ? '' : text;
+      return finalizeRegistration(update, data);
+    }
+    const entity = conv.entityId ? byId(conv.entityId) : ownerEntityFor(user.id, chatId);
+    if (!entity || String(entity.telegramOwnerId || '') !== String(user.id) && String(entity.telegramChatId || '') !== String(chatId) && String(entity.telegramOwnerId || '') !== String(chatId)) {
+      setConv(key, null);
+      return botReply(update, 'هذه اللوحة مربوطة بمكتب آخر أو انتهت جلستها. افتح مكتبي من جديد.', { replyMarkup: mainKeyboard(user.id) });
+    }
+    const store = ownerStore(entity);
+    if (!store) { setConv(key, null); return botReply(update, 'تعذر فتح بيانات المكتب ذلحين.'); }
+    if (conv.kind === 'owner_service_price' || conv.kind === 'owner_service_duration') {
+      const svc = store.get('services', conv.serviceId);
+      if (!svc) { setConv(key, null); return botReply(update, 'هذه الخدمة غير موجودة في مكتبك.'); }
+      if (conv.kind === 'owner_service_price') {
+        const n = Number(text.replace(/[^\d.]/g, ''));
+        if (!Number.isFinite(n) || 0 > n || n > 1e9) return botReply(update, 'اكتب السعر رقما صحيحا:');
+        store.update('services', svc.id, { price: Math.round(n * 100) / 100 });
+        setConv(key, null);
+        await botSend(chatId, 'تم حفظ سعر الخدمة.');
+        return sendServiceEdit(update, entity, store, store.get('services', svc.id));
+      }
+      const mins = Number(text.replace(/[^\d]/g, ''));
+      if (!Number.isInteger(mins) || 5 > mins || mins > 1440) return botReply(update, 'اكتب المدة بالدقائق بين 5 و 1440:');
+      store.update('services', svc.id, { duration: mins });
+      setConv(key, null);
+      await botSend(chatId, 'تم حفظ مدة الخدمة.');
+      return sendServiceEdit(update, entity, store, store.get('services', svc.id));
+    }
+    if (conv.kind === 'owner_add_service') {
+      const data = { ...(conv.data || {}) };
+      if (conv.step === 'name') {
+        if (2 > text.length) return botReply(update, 'اكتب اسم الخدمة:');
+        data.name = text; conv.step = 'price'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'اكتب سعر الخدمة رقما:');
+      }
+      if (conv.step === 'price') {
+        const n = Number(text.replace(/[^\d.]/g, ''));
+        if (!Number.isFinite(n) || 0 > n || n > 1e9) return botReply(update, 'اكتب سعر الخدمة رقما صحيحا:');
+        data.price = Math.round(n * 100) / 100; conv.step = 'duration'; conv.data = data; setConv(key, conv);
+        return botReply(update, 'اكتب مدة الخدمة بالدقائق:');
+      }
+      const mins = Number(text.replace(/[^\d]/g, ''));
+      if (!Number.isInteger(mins) || 5 > mins || mins > 1440) return botReply(update, 'اكتب المدة بالدقائق بين 5 و 1440:');
+      const created = store.add('services', { name: data.name, description: '', emoji: '✨', duration: mins, buffer: 0, price: data.price || 0, active: true, staffIds: [] });
+      setConv(key, null);
+      await botSend(chatId, `تمت إضافة الخدمة «${created.name}» إلى مكتبك.`);
+      return sendServiceEdit(update, entity, store, created);
+    }
+    if (conv.kind === 'owner_setting') {
+      const field = conv.field;
+      if (field === 'name' && 2 > text.length) return botReply(update, 'اكتب اسم المكتب:');
+      if (field === 'address' && 2 > text.length) return botReply(update, 'اكتب العنوان:');
+      if (field === 'whatsapp' && !/^\+?\d{8,15}$/.test(text.replace(/[\s()-]/g, ''))) return botReply(update, 'اكتب رقم واتساب صحيح:');
+      if (field === 'tagline' && text.length > 160) return botReply(update, 'النبذة طويلة، اختصرها:');
+      const patch = {};
+      patch[field] = field === 'whatsapp' ? text.replace(/[^\d+]/g, '') : text;
+      store.updateSettings(patch);
+      setConv(key, null);
+      await botSend(chatId, 'تم حفظ التعديل في بيانات مكتبك.');
+      return sendOwnerSettings(update, entity, store);
+    }
+    setConv(key, null);
+    return botReply(update, 'انتهت الجلسة. افتح مكتبي من جديد.', { replyMarkup: mainKeyboard(user.id) });
+  }
+  async function sendServiceEdit(update, entity, store, svc) {
+    const rows = [
+      [tg.callbackButton('السعر: ' + moneyLabel(store.settings, svc.price), 'svc_price:' + svc.id)],
+      [tg.callbackButton('المدة: ' + (svc.duration || 30) + ' دقيقة', 'svc_duration:' + svc.id)],
+      [tg.callbackButton(svc.active === false ? 'تفعيل الخدمة' : 'إيقاف الخدمة', 'svc_toggle:' + svc.id)],
+      [tg.callbackButton('كل الخدمات', 'owner_services'), tg.callbackButton('مكتبي', 'owner_panel')],
+    ];
+    return botReply(update, `خدمة: ${svc.name}\nالسعر: ${moneyLabel(store.settings, svc.price)}\nالمدة: ${svc.duration || 30} دقيقة\nالحالة: ${svc.active === false ? 'متوقفة' : 'مفعلة'}`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  function sendOwnerSettings(update, entity, store) {
+    const s = store.settings;
+    const dayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const hoursText = (s.hours || []).map((h, i) => `${dayNames[i] || i}: ${h && h.open ? `${h.from} - ${h.to}` : 'مغلق'}`).join('\n');
+    const rows = [
+      [tg.callbackButton('الاسم', 'set_name'), tg.callbackButton('العنوان', 'set_address')],
+      [tg.callbackButton('واتساب', 'set_whatsapp'), tg.callbackButton('النبذة', 'set_tagline')],
+      [tg.callbackButton(s.acceptingBookings ? 'إيقاف استقبال الحجوزات' : 'تفعيل استقبال الحجوزات', 'set_toggle_accept')],
+      [tg.callbackButton('كل الأيام 9ص - 8م', 'set_hours_all'), tg.callbackButton('الافتراضي 10ص - 8م', 'set_hours_default')],
+      [tg.callbackButton('مكتبي', 'owner_panel')],
+    ];
+    return botReply(update, `إعدادات المكتب\nالاسم: ${s.name || ''}\nالعنوان: ${s.address || ''}\nواتساب: ${s.whatsapp || ''}\nالنبذة: ${s.tagline || ''}\nاستقبال الحجوزات: ${s.acceptingBookings ? 'مفعّل' : 'متوقف'}\n\nأوقات العمل:\n${hoursText}`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function sendOwnerApp(update, entity) {
+    const store = ownerStore(entity);
+    const name = store && store.settings ? store.settings.name : entity.slug;
+    const visible = entity.status !== 'suspended' && subscriptionVisible(entity);
+    const rows = [[tg.callbackButton('إرسال QR الرابط', 'owner_qr')]];
+    const office = officeAbs(entity);
+    if (canWebApp(office)) rows.push([tg.webAppButton('فتح تطبيق المكتب', office)]);
+    const admin = adminAbs(entity);
+    if (canWebApp(admin)) rows.push([tg.webAppButton('لوحة الحجز الكاملة', admin)]);
+    rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
+    return botReply(update, `تطبيق مكتبك المستقل\n${name}\nرابط المكتب: ${officeAbs(entity)}\nصفحة الحجز: ${pageAbs(entity)}\nالحالة: ${visible ? 'مفعّل للزبائن' : 'غير ظاهر للزبائن ذلحين'} · ${subscriptionText(entity)}\nأي تعديل تسويه هنا أو من لوحة الحجز يظهر فورا في نفس الرابط.`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function sendOwnerQr(update, entity) {
+    const user = updateUser(update);
+    const chatId = updateChatId(update);
+    if (ensureOfficeFields(entity)) save();
+    const store = ownerStore(entity);
+    const name = store && store.settings ? store.settings.name : entity.slug;
+    const url = officeAbs(entity);
+    const visible = entity.status !== 'suspended' && subscriptionVisible(entity);
+    try {
+      const buf = await QRCode.toBuffer(url, { type: 'png', margin: 2, width: 720 });
+      if (telegramClient.sendPhotoBuffer) {
+        await telegramClient.sendPhotoBuffer(chatId, buf, { caption: `رابط تطبيق مكتب ${name} في حجز\n${url}${visible ? '' : '\nغير ظاهر للزبائن ذلحين: ' + subscriptionText(entity)}`, replyMarkup: ownerKeyboard(entity) });
+        return true;
+      }
+    } catch { /* fall back to text */ }
+    return sendOwnerApp(update, entity);
+  }
+  async function sendOwnerSubscription(update, entity) {
+    const rows = [
+      [tg.callbackButton('أرسلت التحويل، أبلغ المشرف', 'owner_paid')],
+      [tg.callbackButton('مكتبي', 'owner_panel')],
+    ];
+    return botReply(update, `اشتراك مكتبك في حجز\nالحالة: ${subscriptionText(entity)}\nأول شهر مجانًا بعد الاعتماد.\nبعدها الاشتراك 5000 ريال شهريًا.\nالتحويل عبر المحافظ برقم: 773201030\nبعد التحويل اضغط الزر تحت وبيوصل بلاغك للمشرف للمراجعة اليدوية. ما يتفعل شي تلقائيا.`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function handleOwnerCallback(update, data) {
+    const user = updateUser(update);
+    const chatId = updateChatId(update);
+    const entity = ownerEntityFor(user.id, chatId);
+    if (!entity) return botReply(update, 'حسابك هذا غير مربوط بمكتب معتمد في حجز بعد.', { replyMarkup: mainKeyboard(user.id) });
+    const store = ownerStore(entity);
+    if (!store) return botReply(update, 'تعذر فتح بيانات المكتب ذلحين.', { replyMarkup: mainKeyboard(user.id) });
+    if (data === 'owner_panel') return sendOwnerPanel(update, entity);
+    if (data === 'owner_services') {
+      const services = store.sorted('services');
+      const lines = services.length ? services.slice(0, 20).map((s, i) => `${i + 1}. ${s.emoji || ''} ${s.name} · ${moneyLabel(store.settings, s.price)} · ${s.duration || 30} دقيقة${s.active === false ? ' · متوقفة' : ''}`).join('\n') : 'ما في خدمات بعد. أضف أول خدمة.';
+      const rows = services.slice(0, 10).map((s) => [tg.callbackButton('تعديل: ' + String(s.name).slice(0, 24), 'svc_edit:' + s.id)]);
+      rows.push([tg.callbackButton('خدمة جديدة', 'owner_add_service'), tg.callbackButton('مكتبي', 'owner_panel')]);
+      return botReply(update, 'خدمات مكتبك:\n' + lines, { replyMarkup: tg.inlineKeyboard(rows) });
+    }
+    if (data === 'owner_add_service') {
+      setConv(convKey(chatId, user.id), { kind: 'owner_add_service', step: 'name', entityId: entity.id, data: {} });
+      return botReply(update, 'خدمة جديدة\nاكتب اسم الخدمة:', { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('إلغاء', 'cancel_flow')]]) });
+    }
+    if (data === 'owner_bookings') {
+      const list = [...(store.bookings || [])].slice(-10).reverse();
+      const text = list.length ? 'آخر حجوزات مكتبك:\n' + list.map((b) => bookingLine(b) + (b.customer && b.customer.phone ? ` · ${b.customer.phone}` : '')).join('\n') : 'ما في حجوزات لهذا المكتب بعد.';
+      const rows = [];
+      const admin = adminAbs(entity);
+      if (canWebApp(admin)) rows.push([tg.webAppButton('لوحة الحجز الكاملة', admin)]);
+      rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
+      return botReply(update, text, { replyMarkup: tg.inlineKeyboard(rows) });
+    }
+    if (data === 'owner_settings') return sendOwnerSettings(update, entity, store);
+    if (data === 'owner_app') return sendOwnerApp(update, entity);
+    if (data === 'owner_qr') return sendOwnerQr(update, entity);
+    if (data === 'owner_subscription') return sendOwnerSubscription(update, entity);
+    if (data === 'owner_paid') {
+      ensureOfficeFields(entity);
+      entity.subscription = { ...(entity.subscription || {}), paymentReview: 'pending', paymentReviewAt: new Date(subNowMs()).toISOString() };
+      save();
+      notifySupervisors(`بلاغ تحويل اشتراك من مكتب\n${publicView(entity).name}\nالحالة: ${subscriptionText(entity)}\nراجع التحويل ثم فعّل 30 يوم من هنا أو من لوحة المشرف.`, [[tg.callbackButton('تفعيل 30 يوم بعد المراجعة', 'sup_extend:' + entity.id)]]);
+      return botReply(update, 'تم تسجيل بلاغ التحويل عند المشرف.\nما يتفعل الاشتراك إلا بعد مراجعة التحويل يدويا. شكرا لك.', { replyMarkup: ownerKeyboard(entity) });
+    }
+    if (data.startsWith('svc_edit:')) {
+      const svc = store.get('services', data.slice('svc_edit:'.length));
+      if (!svc) return botReply(update, 'هذه الخدمة غير موجودة في مكتبك.');
+      return sendServiceEdit(update, entity, store, svc);
+    }
+    if (data.startsWith('svc_price:')) {
+      const svc = store.get('services', data.slice('svc_price:'.length));
+      if (!svc) return botReply(update, 'هذه الخدمة غير موجودة في مكتبك.');
+      setConv(convKey(chatId, user.id), { kind: 'owner_service_price', entityId: entity.id, serviceId: svc.id });
+      return botReply(update, 'اكتب السعر الجديد رقما، مثال: 5000');
+    }
+    if (data.startsWith('svc_duration:')) {
+      const svc = store.get('services', data.slice('svc_duration:'.length));
+      if (!svc) return botReply(update, 'هذه الخدمة غير موجودة في مكتبك.');
+      setConv(convKey(chatId, user.id), { kind: 'owner_service_duration', entityId: entity.id, serviceId: svc.id });
+      return botReply(update, 'اكتب المدة الجديدة بالدقائق:');
+    }
+    if (data.startsWith('svc_toggle:')) {
+      const svc = store.get('services', data.slice('svc_toggle:'.length));
+      if (!svc) return botReply(update, 'هذه الخدمة غير موجودة في مكتبك.');
+      const next = store.update('services', svc.id, { active: svc.active === false });
+      await botSend(chatId, next && next.active === false ? 'تم إيقاف الخدمة.' : 'تم تفعيل الخدمة.');
+      return sendServiceEdit(update, entity, store, store.get('services', svc.id));
+    }
+    if (data.startsWith('set_')) {
+      if (data === 'set_toggle_accept') {
+        store.updateSettings({ acceptingBookings: !store.settings.acceptingBookings });
+        await botSend(chatId, 'تم حفظ حالة استقبال الحجوزات.');
+        return sendOwnerSettings(update, entity, store);
+      }
+      if (data === 'set_hours_all') {
+        store.updateSettings({ hours: Array.from({ length: 7 }, () => ({ open: true, from: '09:00', to: '20:00' })) });
+        await botSend(chatId, 'تم ضبط أوقات العمل: كل الأيام 9ص - 8م.');
+        return sendOwnerSettings(update, entity, store);
+      }
+      if (data === 'set_hours_default') {
+        store.updateSettings({ hours: Array.from({ length: 7 }, (_, i) => ({ open: i !== 5, from: '10:00', to: '20:00' })) });
+        await botSend(chatId, 'تم ضبط أوقات العمل الافتراضية.');
+        return sendOwnerSettings(update, entity, store);
+      }
+      const prompts = { set_name: ['name', 'اكتب اسم المكتب الجديد:'], set_address: ['address', 'اكتب عنوان المكتب الجديد:'], set_whatsapp: ['whatsapp', 'اكتب رقم واتساب المكتب الجديد:'], set_tagline: ['tagline', 'اكتب نبذة المكتب الجديدة:'] };
+      const picked = prompts[data];
+      if (!picked) return sendOwnerSettings(update, entity, store);
+      setConv(convKey(chatId, user.id), { kind: 'owner_setting', entityId: entity.id, field: picked[0] });
+      return botReply(update, picked[1]);
+    }
+    return sendOwnerPanel(update, entity);
+  }
+  function supervisorStatsText() {
+    const joins = readJoinRequests().filter((r) => r.status === 'new' || r.status === 'reviewed');
+    const expiring = db.entities.filter((e) => { const v = subscriptionView(e); return (v.state === 'trial' || v.state === 'active') && v.daysLeft != null && 7 >= v.daysLeft; }).length;
+    const expired = db.entities.filter((e) => subscriptionView(e).state === 'expired').length;
+    const pendingPay = db.entities.filter((e) => e.subscription && e.subscription.paymentReview === 'pending').length;
+    return `لوحة مشرف حجز\nالمكاتب الكلية: ${db.entities.length}\nطلبات بانتظار الاعتماد: ${joins.length}\nاشتراكات تنتهي خلال 7 أيام: ${expiring}\nاشتراكات منتهية: ${expired}\nبلاغات تحويل بانتظار المراجعة: ${pendingPay}`;
+  }
+  async function sendSupervisorMenu(update) {
+    const rows = [
+      [tg.callbackButton('طلبات الاعتماد', 'sup_joins'), tg.callbackButton('المكاتب', 'sup_offices')],
+      [tg.callbackButton('الرئيسية', 'customer_home')],
+    ];
+    return botReply(update, supervisorStatsText(), { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function sendSupervisorJoins(update) {
+    const pending = readJoinRequests().filter((r) => r.status === 'new' || r.status === 'reviewed').slice(-10).reverse();
+    if (!pending.length) return botReply(update, 'ما في طلبات بانتظار الاعتماد ذلحين.\n\n' + supervisorStatsText(), { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('المكاتب', 'sup_offices'), tg.callbackButton('لوحة المشرف', 'sup_menu')]]) });
+    const lines = pending.map((r) => `${r.businessName} · ${TYPE_LABELS[r.type] || r.type || ''}\n${r.city || ''} · واتساب ${r.whatsapp || ''} · من ${r.source === 'telegram' ? 'تلغرام' : 'الموقع'}\nالخدمات: ${r.services || ''}`);
+    const rows = pending.map((r) => [tg.callbackButton('اعتماد: ' + String(r.businessName).slice(0, 18), 'sup_approve:' + r.id), tg.callbackButton('رفض', 'sup_reject:' + r.id)]);
+    rows.push([tg.callbackButton('لوحة المشرف', 'sup_menu')]);
+    return botReply(update, 'طلبات بانتظار الاعتماد:\n\n' + lines.join('\n\n'), { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function sendSupervisorOffices(update) {
+    const list = sortedEntities().slice(0, 15);
+    const lines = list.map((e) => `${publicView(e).name} · ${subscriptionText(e)}`);
+    const rows = list.map((e) => [tg.callbackButton(String(publicView(e).name).slice(0, 26), 'sup_office:' + e.id)]);
+    rows.push([tg.callbackButton('لوحة المشرف', 'sup_menu')]);
+    return botReply(update, 'مكاتب حجز:\n' + (lines.length ? lines.join('\n') : 'ما في مكاتب بعد') + '\n\n' + supervisorStatsText(), { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  async function sendSupervisorOfficeDetail(update, entity) {
+    const v = publicView(entity);
+    const rows = [
+      [tg.callbackButton('تفعيل 30 يوم بعد مراجعة الدفع', 'sup_extend:' + entity.id)],
+      [tg.callbackButton(entity.status === 'suspended' ? 'تفعيل المكتب' : 'إيقاف المكتب', 'sup_toggle:' + entity.id)],
+    ];
+    const office = officeAbs(entity);
+    if (canWebApp(office)) rows.push([tg.webAppButton('تطبيق المكتب', office)]);
+    const admin = adminAbs(entity);
+    if (canWebApp(admin)) rows.push([tg.webAppButton('لوحة الحجز الكاملة', admin)]);
+    if (canWebApp(absUrl(null, '/admin'))) rows.push([tg.webAppButton('لوحة المالك المركزية', absUrl(null, '/admin'))]);
+    rows.push([tg.callbackButton('المكاتب', 'sup_offices'), tg.callbackButton('لوحة المشرف', 'sup_menu')]);
+    return botReply(update, `${v.name}\n${v.typeLabel} · ${v.address || ''}\nالحالة: ${entity.status === 'suspended' ? 'موقوف' : 'مفعّل'} · ${subscriptionText(entity)}\nتلغرام مربوط: ${entity.telegramOwnerId ? 'نعم' : 'لا'}\nرابط تطبيق المكتب: ${officeAbs(entity)}\nصفحة الحجز: ${pageAbs(entity)}`, { replyMarkup: tg.inlineKeyboard(rows) });
+  }
+  function provisionOfficeFromRequest(item) {
+    if (item.convertedSlug) { const existing = bySlug(item.convertedSlug); if (existing) return existing; }
+    let slug = '';
+    do { slug = `office-${crypto.randomBytes(3).toString('hex')}`; } while (bySlug(slug) || RESERVED.has(slug));
+    let id = crypto.randomBytes(6).toString('base64url').replace(/[-_]/g, 'x');
+    while (byId(id) || fs.existsSync(path.join(tenantsDir, id))) id = crypto.randomBytes(6).toString('base64url').replace(/[-_]/g, 'x');
+    const dir = path.join(tenantsDir, id);
+    fs.mkdirSync(dir, { recursive: true });
+    const store = new Store(dir);
+    store.updateSettings({
+      name: item.businessName,
+      tagline: String(item.services || '').slice(0, 160),
+      address: item.city || '',
+      whatsapp: String(item.whatsapp || '').replace(/[^\d+]/g, ''),
+      currency: 'YER', lang: 'ar', timezone: 'Asia/Aden', acceptingBookings: true,
+    });
+    store.db.auth = auth.hashPassword(crypto.randomBytes(24).toString('hex'));
+    store.db.setupDone = true;
+    delete store.db.setupCode;
+    store.save();
+    try { loadSample(store, item.type, 'ar'); } catch { /* office still created */ }
+    const entity = {
+      id, slug, type: item.type, status: 'active', demo: false,
+      createdAt: new Date(subNowMs()).toISOString(), sort: nextSort(),
+      publicCode: item.publicCode || generatePublicCode(),
+      telegramOwnerId: item.telegramOwnerId ? String(item.telegramOwnerId) : '',
+      telegramChatId: item.telegramChatId ? String(item.telegramChatId) : '',
+      subscription: {},
+    };
+    startTrial(entity);
+    db.entities.push(entity);
+    save();
+    item.status = 'converted';
+    item.convertedSlug = slug;
+    item.convertedAt = new Date(subNowMs()).toISOString();
+    item.subscriptionStartedAt = entity.subscription.startedAt;
+    try { appFor(entity); } catch { /* tenant app builds on first request */ }
+    notifyOfficeActivated(entity);
+    return entity;
+  }
+  async function handleSupervisorCallback(update, data) {
+    const user = updateUser(update);
+    if (!isSupervisor(user.id)) return botReply(update, 'هذه اللوحة للمشرف فقط.', { replyMarkup: mainKeyboard(user.id) });
+    if (data === 'sup_menu') return sendSupervisorMenu(update);
+    if (data === 'sup_joins') return sendSupervisorJoins(update);
+    if (data === 'sup_offices') return sendSupervisorOffices(update);
+    if (data.startsWith('sup_office:')) {
+      const entity = byId(data.slice('sup_office:'.length));
+      if (!entity) return botReply(update, 'المكتب غير موجود.');
+      return sendSupervisorOfficeDetail(update, entity);
+    }
+    if (data.startsWith('sup_extend:')) {
+      const entity = byId(data.slice('sup_extend:'.length));
+      if (!entity) return botReply(update, 'المكتب غير موجود.');
+      ensureOfficeFields(entity);
+      const paidUntil = extendSubscription30(entity);
+      save();
+      notifyOfficeActivated(entity, 'تم تفعيل اشتراك مكتبك في حجز لمدة 30 يوم بعد مراجعة التحويل. ينتهي ' + shortDate(paidUntil) + '.');
+      return sendSupervisorOfficeDetail(update, entity);
+    }
+    if (data.startsWith('sup_toggle:')) {
+      const entity = byId(data.slice('sup_toggle:'.length));
+      if (!entity) return botReply(update, 'المكتب غير موجود.');
+      entity.status = entity.status === 'suspended' ? 'active' : 'suspended';
+      save();
+      notifyOfficeActivated(entity, entity.status === 'suspended' ? 'تم إيقاف مكتبك من لوحة مشرف حجز ذلحين. تواصل مع المشرف إذا تحب إعادة التفعيل.' : 'تم تفعيل مكتبك في حجز.');
+      return sendSupervisorOfficeDetail(update, entity);
+    }
+    if (data.startsWith('sup_approve:')) {
+      const requestId = data.slice('sup_approve:'.length);
+      const list = readJoinRequests();
+      const item = list.find((x) => x.id === requestId);
+      if (!item || item.status === 'converted' || item.status === 'rejected') return botReply(update, 'هذا الطلب غير موجود أو تم حسمه من قبل.');
+      const entity = provisionOfficeFromRequest(item);
+      saveJoinRequests(list);
+      await botSend(updateChatId(update), `تم اعتماد المكتب «${publicView(entity).name}» وبدأت تجربته المجانية 30 يوم.\nرابط تطبيق المكتب: ${officeAbs(entity)}`);
+      return sendSupervisorJoins(update);
+    }
+    if (data.startsWith('sup_reject:')) {
+      const requestId = data.slice('sup_reject:'.length);
+      const list = readJoinRequests();
+      const item = list.find((x) => x.id === requestId);
+      if (!item || item.status === 'converted') return botReply(update, 'هذا الطلب غير موجود أو تم اعتماده من قبل.');
+      item.status = 'rejected';
+      item.rejectedAt = new Date(subNowMs()).toISOString();
+      saveJoinRequests(list);
+      const target = item.telegramChatId || item.telegramOwnerId;
+      if (target) botSend(target, `تم رفض طلب إضافة مكتبك «${item.businessName}» في حجز ذلحين.\nتقدر تتواصل معنا أو تعيد التقديم بعد تعديل البيانات.`, { replyMarkup: mainKeyboard(item.telegramOwnerId) });
+      return sendSupervisorJoins(update);
+    }
+    return sendSupervisorMenu(update);
+  }
+  async function handleCallback(update) {
+    const cb = update.callback_query || {};
+    const user = cb.from || {};
+    const chatId = updateChatId(update);
+    const data = String(cb.data || '');
+    await botAnswer(cb.id);
+    if (data === 'cancel_flow') {
+      setConv(convKey(chatId, user.id), null);
+      return botReply(update, 'تم الإلغاء.', { replyMarkup: mainKeyboard(user.id) });
+    }
+    if (data === 'customer_home') return sendMainMenu(update);
+    if (data === 'customer_bookings') return sendCustomerBookings(update);
+    if (data === 'customer_sections') return sendSections(update);
+    if (data === 'register_office') return startRegistration(update);
+    if (data.startsWith('reg_type:')) {
+      const key = convKey(chatId, user.id);
+      const conv = getConv(key);
+      if (!conv || conv.kind !== 'register') return botReply(update, 'افتح سجل مكتبك أولا ثم اختر النوع.', { replyMarkup: mainKeyboard(user.id) });
+      const type = normalizeEntityType(data.slice('reg_type:'.length));
+      if (!type) return botReply(update, 'اختر نوع المكتب من الأزرار:', { replyMarkup: typeKeyboard() });
+      conv.data = { ...(conv.data || {}), type };
+      conv.step = 'city';
+      setConv(key, conv);
+      return botReply(update, 'اكتب المدينة أو العنوان:');
+    }
+    if (data.startsWith('sup_')) return handleSupervisorCallback(update, data);
+    if (data.startsWith('owner_') || data.startsWith('svc_') || data.startsWith('set_')) return handleOwnerCallback(update, data);
+    return botReply(update, 'اختر من القائمة:', { replyMarkup: mainKeyboard(user.id) });
+  }
+  async function handleMessage(update) {
+    const msg = update.message || {};
+    const user = msg.from || {};
+    const chatId = updateChatId(update);
+    if (!chatId || !user.id) return;
+    if (msg.chat && msg.chat.type && msg.chat.type !== 'private') return;
+    const raw = String(msg.text || '').trim();
+    const key = convKey(chatId, user.id);
+    if (raw.startsWith('/start')) {
+      setConv(key, null);
+      const payload = raw.split(/\s+/)[1] || '';
+      const lower = payload.toLowerCase();
+      if (lower.startsWith('office_') || lower.startsWith('office-')) return sendOfficeDeepLink(update, payload.slice('office_'.length));
+      if (payload && entityByPublicCode(payload)) return sendOfficeDeepLink(update, payload);
+      return sendMainMenu(update);
+    }
+    if (raw === '/cancel') {
+      setConv(key, null);
+      return botReply(update, 'تم إلغاء الإجراء الحالي.', { replyMarkup: mainKeyboard(user.id) });
+    }
+    const conv = getConv(key);
+    if (conv) return handleConversation(update, conv);
+    if (raw === '/help') {
+      return botReply(update, 'مساعدة حجز:\n- للزبائن: اضغط احجز الآن واختر الجهة والخدمة والموعد بدون تسجيل.\n- لأصحاب المكاتب: سجل مكتبك ثم تابع طلبك من نفس المحادثة بعد الاعتماد.\n- صاحب مكتب مربوط: أرسل /start واختر مكتبي.', { replyMarkup: mainKeyboard(user.id) });
+    }
+    return sendMainMenu(update, 'اختر من القائمة:');
+  }
+  async function handleTelegramUpdate(update) {
+    if (!update || typeof update !== 'object') return;
+    if (update.callback_query) return handleCallback(update);
+    if (update.message) return handleMessage(update);
+  }
+  app.post('/telegram/webhook', express.json({ limit: '1mb' }), async (req, res) => {
+    const secret = req.get('x-telegram-bot-api-secret-token') || '';
+    if (telegramWebhookSecret && secret !== telegramWebhookSecret) return res.status(401).json({ ok: false });
+    try { await handleTelegramUpdate(req.body || {}); } catch (err) { console.error('telegram webhook:', err && err.message ? err.message : err); }
+    return res.json({ ok: true });
+  });
+  app.post('/api/telegram/verify', express.json({ limit: '100kb' }), (req, res) => {
+    const v = tg.validateInitData((req.body || {}).initData || '', telegramToken);
+    if (!v) return res.status(401).json({ ok: false, error: 'invalid_init_data' });
+    const entity = ownerEntityFor(v.user.id, v.user.id);
+    return res.json({
+      ok: true,
+      user: { id: String(v.user.id), first_name: v.user.first_name || '', last_name: v.user.last_name || '', username: v.user.username || '' },
+      supervisor: isSupervisor(v.user.id),
+      office: entity ? { id: entity.id, slug: entity.slug, name: publicView(entity).name, subscription: subscriptionView(entity) } : null,
+    });
+  });
+  app.get('/api/telegram/config', (req, res) => res.json({ enabled: botEnabled(), homeUrl: publicBaseUrl ? absUrl(req, '/') : null }));
+  let telegramPollStopped = false;
+  async function startTelegramTransport() {
+    if (!botEnabled() || o.telegramPolling === false || o.telegramPollingEnabled === false) return;
+    const webhookUrl = publicBaseUrl.startsWith('https://') ? publicBaseUrl + '/telegram/webhook' : '';
+    if (webhookUrl && telegramClient.setWebhook) {
+      try { await telegramClient.setWebhook(webhookUrl, telegramWebhookSecret || undefined); return; } catch { /* fall back to polling */ }
+    }
+    if (!telegramClient.getUpdates) return;
+    while (!telegramPollStopped) {
+      try {
+        const updates = await telegramClient.getUpdates(telegramState.offset || 0, 30);
+        if (Array.isArray(updates) && updates.length) {
+          for (const u of updates) {
+            try { await handleTelegramUpdate(u); } catch { /* keep polling */ }
+            if (Number.isInteger(u.update_id)) telegramState.offset = Math.max(telegramState.offset || 0, u.update_id + 1);
+          }
+          saveTelegramState();
+        }
+      } catch {
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+    }
+  }
+  if (botEnabled() && o.telegramPolling !== false && o.telegramPollingEnabled !== false) {
+    startTelegramTransport().catch(() => {});
+  }
 
   // ---------- central owner panel ----------
   const centralKey = () => `${db.secret}:${centralPassword}`;
@@ -1360,7 +2170,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
 
   central.put('/join-requests/:id', (req, res) => {
     const status = clean((req.body || {}).status, 20);
-    if (!['new', 'reviewed', 'converted'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
+    if (!['new', 'reviewed', 'converted', 'rejected'].includes(status)) return res.status(400).json({ error: 'invalid_status' });
     const list = readJoinRequests();
     const item = list.find((x) => x.id === req.params.id);
     if (!item) return res.status(404).json({ error: 'not_found' });
@@ -1371,6 +2181,17 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
         if (!SLUG_RE.test(slug) || RESERVED.has(slug)) return res.status(400).json({ error: 'invalid_slug' });
         if (!bySlug(slug)) return res.status(400).json({ error: 'entity_not_found' });
         item.convertedSlug = slug;
+        const entity = bySlug(slug);
+        if (entity) {
+          ensureOfficeFields(entity);
+          if (item.publicCode) entity.publicCode = item.publicCode;
+          if (item.telegramOwnerId) entity.telegramOwnerId = String(item.telegramOwnerId);
+          if (item.telegramChatId) entity.telegramChatId = String(item.telegramChatId);
+          if (!item.subscriptionStartedAt) { startTrial(entity); item.subscriptionStartedAt = entity.subscription.startedAt; }
+          save();
+          const chatId = entity.telegramChatId || entity.telegramOwnerId;
+          if (chatId) notifyTelegram(chatId, 'تم اعتماد مكتبك في حجز وبدأت تجربتك المجانية شهرا.\nرابط تطبيق مكتبك المستقل: ' + absUrl(req, '/m/' + entity.publicCode) + '\nافتح لوحتك من هنا في المحادثة: أرسل /start ثم اختر مكتبي.', {});
+        }
       }
       item.convertedAt = new Date().toISOString();
     }
@@ -1464,7 +2285,11 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     delete store.db.setupCode;
     store.save();
     if (b.sample !== false) loadSample(store, type, lang === 'ar' ? 'ar' : 'en');
-    const entity = { id, slug, type, status: 'active', demo: false, createdAt: new Date().toISOString(), sort: nextSort() };
+    const entity = {
+      id, slug, type, status: 'active', demo: false,
+      createdAt: new Date().toISOString(), sort: nextSort(),
+      publicCode: generatePublicCode(), subscription: { state: 'legacy_active' },
+    };
     db.entities.push(entity);
     save();
     appFor(entity);
@@ -1475,6 +2300,18 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
     const entity = byId(req.params.id);
     if (!entity) return res.status(404).json({ error: 'not_found' });
     const b = req.body || {};
+    if (b.subscriptionAction === 'extend30') {
+      ensureOfficeFields(entity);
+      const paidUntil = extendSubscription30(entity);
+      save();
+      return res.json({ ...publicView(entity), paidUntil });
+    }
+    if (b.subscriptionAction === 'startTrial') {
+      ensureOfficeFields(entity);
+      startTrial(entity);
+      save();
+      return res.json(publicView(entity));
+    }
     let slugChanged = false;
     if (b.slug !== undefined) {
       const slug = clean(b.slug, 40).toLowerCase();
@@ -1551,8 +2388,10 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   });
 
   app.locals.unified = { db, bySlug, byId, appFor };
+  app.locals.telegram = { client: telegramClient, handleUpdate: handleTelegramUpdate, isSupervisor, supervisorIds: [...supervisorIds], enabled: botEnabled() };
   app.locals.flushAll = () => {
     for (const tenantApp of apps.values()) if (tenantApp.locals.store.flushStats) tenantApp.locals.store.flushStats();
+    try { saveTelegramState(); } catch { /* ignore */ }
   };
   return app;
 }

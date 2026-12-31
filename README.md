@@ -121,6 +121,16 @@ npm install --omit=dev
 npm start
 ```
 
+### Telegram bot and Mini App (optional)
+
+Set these server environment variables only (never in code or in chat):
+- `TELEGRAM_BOT_TOKEN` — from BotFather. Without it the bot stays off and the web app works as before.
+- `TELEGRAM_SUPERVISOR_IDS` — comma-separated numeric Telegram IDs allowed to use the supervisor menu and approve offices.
+- `TELEGRAM_WEBHOOK_SECRET` — optional shared secret. On an HTTPS public URL the app registers `/telegram/webhook` with it; otherwise it polls.
+- `PUBLIC_URL` — optional public HTTPS base URL. On Railway, `RAILWAY_PUBLIC_DOMAIN` is used automatically.
+
+Customers open Hajz as a Mini App from the bot with no customer registration. Offices self-register in Telegram, stay hidden until the supervisor approves them, then get a 30-day free trial and afterwards a manual 5000 YER/month activation after the supervisor reviews the wallet transfer. Every office gets a stable independent link `/m/CODE` (plus a QR code in its Telegram panel) that does not change when the office name is edited.
+
 ## Connections (optional)
 
 Everything works without these. Turn on only what you need in **Admin → Connections**. Keys and passwords stay on your server: they are never sent to the browser and never included in exports or backups.

@@ -91,6 +91,7 @@ function buildBooking(input, store, { now, admin = false } = {}) {
   // Online bookings can require a deposit; they stay pending until the owner marks it received.
   const pct = admin ? 0 : Math.min(100, Math.max(0, Number(s.depositPercent) || 0));
   const deposit = pct && price ? round2((price * pct) / 100) : 0;
+  const telegramId = !admin && /^\d{5,20}$/.test(String(input.telegramId || '')) ? String(input.telegramId) : '';
   return {
     booking: {
       serviceId: service.id,
@@ -108,7 +109,8 @@ function buildBooking(input, store, { now, admin = false } = {}) {
       depositPaid: false,
       customer,
       status: !deposit && (admin || s.autoConfirm) ? 'confirmed' : 'pending',
-      source: admin ? 'admin' : 'online',
+      telegramId,
+      source: admin ? 'admin' : (telegramId ? 'telegram' : 'online'),
     },
   };
 }
