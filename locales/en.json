@@ -145,7 +145,7 @@
     "rateLimited": "Too many attempts, please wait a bit",
     "demoLogin": "Demo mode — the password is",
     "demoBlocked": "Disabled in the demo",
-    "authTagline": "Your own booking page. No monthly fees, no commissions.",
+    "authTagline": "Your own booking page.",
     "authPoint1": "Customers book 24/7 from a link or QR code",
     "authPoint2": "Team calendars, time off and buffers handled for you",
     "authPoint3": "WhatsApp reminders in one tap",

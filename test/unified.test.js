@@ -167,6 +167,22 @@ test('entity page keeps the current booking design and panel; legacy upload stil
   const bookCss = await call('GET', '/e/salon-abood/css/book.css');
   assert.ok(bookCss.text.includes('--bg: #F3F7F7'), 'office page uses the main app light petrol-tinted background');
   assert.ok(!bookCss.text.includes('#0f1012') && !bookCss.text.includes('#18191c'), 'office page no longer goes black in phone dark mode');
+  // Web dashboard login identity unified with the petrol app: petrol brand
+  // default, no purple side panel, no black dark mode, Creative Media footer
+  // in the auth shell, and the no-fees/no-commissions line removed.
+  const adminCss = await call('GET', '/e/salon-abood/css/admin.css');
+  assert.ok(adminCss.text.includes('--brand: #0E515A'), 'admin login defaults to the petrol brand colour');
+  assert.ok(!adminCss.text.includes('#6d28d9') && !adminCss.text.includes('#6D28D9'), 'old purple gone from the admin login identity');
+  assert.ok(!adminCss.text.includes('#0e0f11') && !adminCss.text.includes('prefers-color-scheme: dark'), 'admin login panel no longer goes black in phone dark mode');
+  assert.ok(adminCss.text.includes('.hajz-footer'), 'admin auth shell carries the Creative Media footer styles');
+  const adminJs = await call('GET', '/e/salon-abood/js/admin.js');
+  assert.ok(adminJs.text.includes('hajz-footer') && adminJs.text.includes('Creative Media') && adminJs.text.includes('773201030'), 'admin auth shell shows the Creative Media footer');
+  const i18nAr = await call('GET', '/e/salon-abood/api/i18n/ar');
+  assert.equal(i18nAr.json.strings.authTagline, 'صفحة حجز خاصة بك.', 'no-fees/no-commissions line removed from the login tagline');
+  const i18nEn = await call('GET', '/e/salon-abood/api/i18n/en');
+  assert.equal(i18nEn.json.strings.authTagline, 'Your own booking page.', 'English login tagline matches');
+  const tenantState = await call('GET', '/e/salon-abood/api/state');
+  assert.equal(tenantState.json.color, '#0E515A', 'state exposes the office colour so the login page can adopt it');
   assert.ok(page.text.includes('/e/salon-abood/js/book.js'));
   assert.ok(page.text.includes('"basePath":"/e/salon-abood"'));
 

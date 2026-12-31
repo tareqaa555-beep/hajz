@@ -182,6 +182,15 @@ test('bot flow: customer menu, office registration pending, supervisor approval,
   assert.ok(entity.subscription.trialEndsAt > entity.subscription.startedAt);
   assert.ok(textsTo(OWNER).includes('/m/' + entity.publicCode), 'owner receives independent office link');
   assert.ok(JSON.stringify(mergedTo(OWNER)).includes('"callback_data":"owner_panel"'), 'approval notification to owner carries the مكتبي button');
+  // The approval notification also carries the office app password (shown
+  // once); it opens the web dashboard, a wrong one does not.
+  const pwMatch = textsTo(OWNER).match(/كلمة مرور لوحة تحكم تطبيقك: ([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})/);
+  assert.ok(pwMatch, 'approval notification carries the office app password once');
+  const issuedPassword = pwMatch[1];
+  const pwLogin = await http('/e/' + entity.slug + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' }, body: JSON.stringify({ password: issuedPassword }) });
+  assert.equal(pwLogin.status, 200, 'issued app password opens the office web dashboard: ' + pwLogin.text.slice(0, 160));
+  const badPwLogin = await http('/e/' + entity.slug + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' }, body: JSON.stringify({ password: 'wrong-pass-123' }) });
+  assert.equal(badPwLogin.status, 401, 'wrong app password rejected');
   assert.ok(entity.slug.startsWith('office-'), 'generated office slug');
 
   const officePage = await http('/m/' + entity.publicCode);
@@ -200,6 +209,20 @@ test('bot flow: customer menu, office registration pending, supervisor approval,
   assert.ok(lastTextTo(OWNER).includes('صالون النور التجريبي'), 'owner panel opens for the linked owner');
   await handle(cbUpdate(CUSTOMER, 'owner_panel'));
   assert.ok(lastTextTo(CUSTOMER).includes('غير مربوط بمكتب'), 'stranger has no office panel');
+
+  // The linked owner can issue a fresh app password from the bot panel: the
+  // new one opens the dashboard and the previous issued one stops working.
+  await handle(cbUpdate(OWNER, 'owner_password'));
+  const rotMatch = lastTextTo(OWNER).match(/كلمة مرور جديدة للوحة تحكم تطبيق مكتبك: ([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})/);
+  assert.ok(rotMatch, 'owner panel issues a fresh app password');
+  assert.notEqual(rotMatch[1], issuedPassword, 'fresh password differs from the issued one');
+  const oldLogin = await http('/e/' + entity.slug + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' }, body: JSON.stringify({ password: issuedPassword }) });
+  assert.equal(oldLogin.status, 401, 'previous app password stops working after rotation');
+  const newLogin = await http('/e/' + entity.slug + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' }, body: JSON.stringify({ password: rotMatch[1] }) });
+  assert.equal(newLogin.status, 200, 'fresh app password opens the dashboard');
+  await handle(cbUpdate(CUSTOMER, 'owner_password'));
+  assert.ok(lastTextTo(CUSTOMER).includes('غير مربوط بمكتب'), 'stranger cannot issue an app password');
+  assert.ok(JSON.stringify(mergedTo(OWNER)).includes('"callback_data":"owner_password"'), 'owner keyboard carries the app password button');
 
   // Owner /start after approval: linked-office line + مكتبي button labelled with the office name.
   await handle(msgUpdate(OWNER, '/start'));

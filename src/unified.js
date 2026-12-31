@@ -1624,7 +1624,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     rows.push([tg.callbackButton('آخر الحجوزات', 'owner_bookings'), tg.callbackButton('إعدادات المكتب', 'owner_settings')]);
     rows.push([tg.callbackButton('تخصيص المكتب 🎨', 'owner_custom'), tg.callbackButton('الإحالة والنقاط 🎁', 'referral_panel')]);
     rows.push([tg.callbackButton('رابط المكتب و QR', 'owner_app'), tg.callbackButton('الاشتراك', 'owner_subscription')]);
-    rows.push([tg.callbackButton('الرئيسية', 'customer_home')]);
+    rows.push([tg.callbackButton('🔑 كلمة مرور التطبيق', 'owner_password'), tg.callbackButton('الرئيسية', 'customer_home')]);
     return tg.inlineKeyboard(rows);
   }
   function sendOwnerPanel(update, entity) {
@@ -1639,14 +1639,31 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
   function notifySupervisors(text, rows) {
     for (const id of supervisorIds) botSend(id, text, { replyMarkup: rows ? tg.inlineKeyboard(rows) : undefined });
   }
-  async function notifyOfficeActivated(entity, intro) {
+  const PW_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const appPassword = () => {
+    const g = () => [...crypto.randomBytes(4)].map((b) => PW_ALPHABET[b % PW_ALPHABET.length]).join('');
+    return `${g()}-${g()}-${g()}`;
+  };
+  // Issues a fresh readable app password for an office tenant store. The
+  // plaintext is returned once (shown to the linked owner in the bot) and
+  // only its hash is kept, exactly like every other dashboard password.
+  function setOfficePassword(store) {
+    const password = appPassword();
+    store.db.auth = auth.hashPassword(password); // new salt signs every old session out
+    store.db.setupDone = true;
+    delete store.db.setupCode;
+    store.save();
+    return password;
+  }
+  async function notifyOfficeActivated(entity, intro, password) {
     const target = entity.telegramChatId || entity.telegramOwnerId;
     if (!target) return false;
     const rows = [];
     const office = officeAbs(entity);
     if (canWebApp(office)) rows.push([tg.webAppButton('تطبيق مكتبي', office)]);
     rows.push([tg.callbackButton('📋 مكتبي: ' + String(publicView(entity).name || entity.slug).slice(0, 20), 'owner_panel')]);
-    return botSend(target, `${intro || 'تم اعتماد مكتبك في حجز'}\nالحالة: ${subscriptionText(entity)}\nرابط تطبيق مكتبك المستقل: ${officeAbs(entity)}\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.`, { replyMarkup: tg.inlineKeyboard(rows) });
+    const pwText = password ? `\nكلمة مرور لوحة تحكم تطبيقك: ${password}\nاحفظها: تدخل بها «لوحة الحجز الكاملة» من التطبيق أو من هنا، وتقدر تغيّرها من داخل اللوحة بعد الدخول. لوحتك هنا في تلغرام تشتغل بحسابك بلا كلمة سر.` : '';
+    return botSend(target, `${intro || 'تم اعتماد مكتبك في حجز'}\nالحالة: ${subscriptionText(entity)}\nرابط تطبيق مكتبك المستقل: ${officeAbs(entity)}${pwText}\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.`, { replyMarkup: tg.inlineKeyboard(rows) });
   }
   const digitsOnly = (v) => String(v || '').replace(/\D/g, '');
   const phoneKey = (v) => { let d = digitsOnly(v); if (d.startsWith('967')) d = d.slice(3); if (d.startsWith('0')) d = d.slice(1); return d; };
@@ -2007,6 +2024,10 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     if (data === 'owner_app') return sendOwnerApp(update, entity);
     if (data === 'owner_qr') return sendOwnerQr(update, entity);
     if (data === 'owner_subscription') return sendOwnerSubscription(update, entity);
+    if (data === 'owner_password') {
+      const password = setOfficePassword(store);
+      return botReply(update, `كلمة مرور جديدة للوحة تحكم تطبيق مكتبك: ${password}\nاحفظها ذلحين — بتظهر هنا مرة واحدة فقط وما نقدر نرجعها لك بعدها، والكلمة القديمة توقفت. تدخل بها من «لوحة الحجز الكاملة» هنا أو من رابط تطبيقك، وتقدر تغيّرها من داخل اللوحة (الإعدادات) بعد الدخول.`, { replyMarkup: ownerKeyboard(entity) });
+    }
     if (data === 'owner_paid') {
       ensureOfficeFields(entity);
       entity.subscription = { ...(entity.subscription || {}), paymentReview: 'pending', paymentReviewAt: new Date(subNowMs()).toISOString() };
@@ -2124,10 +2145,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       whatsapp: String(item.whatsapp || '').replace(/[^\d+]/g, ''),
       currency: 'YER', lang: 'ar', timezone: 'Asia/Aden', acceptingBookings: true,
     });
-    store.db.auth = auth.hashPassword(crypto.randomBytes(24).toString('hex'));
-    store.db.setupDone = true;
-    delete store.db.setupCode;
-    store.save();
+    const officePassword = setOfficePassword(store);
     try { loadSample(store, item.type, 'ar'); } catch { /* office still created */ }
     const entity = {
       id, slug, type: item.type, status: 'active', demo: false,
@@ -2146,7 +2164,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     item.convertedAt = new Date(subNowMs()).toISOString();
     item.subscriptionStartedAt = entity.subscription.startedAt;
     try { appFor(entity); } catch { /* tenant app builds on first request */ }
-    await notifyOfficeActivated(entity);
+    await notifyOfficeActivated(entity, null, officePassword);
     return entity;
   }
   async function handleSupervisorCallback(update, data) {
@@ -2437,7 +2455,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
             const rows = [];
             if (canWebApp(officeUrl)) rows.push([tg.webAppButton('تطبيق مكتبي', officeUrl)]);
             rows.push([tg.callbackButton('📋 مكتبي: ' + String(publicView(entity).name || entity.slug).slice(0, 20), 'owner_panel')]);
-            notifyTelegram(chatId, 'تم اعتماد مكتبك في حجز وبدأت تجربتك المجانية شهرا.\nرابط تطبيق مكتبك المستقل: ' + officeUrl + '\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.', { replyMarkup: tg.inlineKeyboard(rows) });
+            notifyTelegram(chatId, 'تم اعتماد مكتبك في حجز وبدأت تجربتك المجانية شهرا.\nرابط تطبيق مكتبك المستقل: ' + officeUrl + '\nللوحة الحجز الكاملة من التطبيق: افتح لوحتك من زر مكتبي هنا واضغط «🔑 كلمة مرور التطبيق» لاستلام كلمة المرور.\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.', { replyMarkup: tg.inlineKeyboard(rows) });
           }
         }
       }

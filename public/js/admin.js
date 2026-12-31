@@ -147,6 +147,7 @@
       return;
     }
     demo = s.demo;
+    if (s.color) document.documentElement.style.setProperty('--brand', s.color);
     agencyBrand = s.brand && s.brand.name ? s.brand : null;
     await setLang(lang || s.lang);
     if (!s.setupDone) return renderSetup(s);
@@ -166,7 +167,7 @@
   const authShell = (form) => `
     <div class="auth">
       <aside class="auth-side">
-        <div class="auth-brand">${agencyBrand ? `<b>${esc(agencyBrand.name)}</b>` : '<img src="/img/icon.svg" alt="" width="40" height="40"><b>Hajz</b>'}</div>
+        <div class="auth-brand">${agencyBrand ? `<b>${esc(agencyBrand.name)}</b>` : '<img src="/img/icon.svg?v=petrol2" alt="" width="40" height="40"><b>Hajz</b>'}</div>
         <h2>${esc(T('authTagline'))}</h2>
         <ul>${['authPoint1', 'authPoint2', 'authPoint3'].map((k) => `<li>${ic('check')}<span>${esc(T(k))}</span></li>`).join('')}</ul>
         <div class="auth-mock" aria-hidden="true">
@@ -174,13 +175,13 @@
           <div class="m-bubble me">✅ ${esc(T('st_confirmed'))}</div>
         </div>
       </aside>
-      <div class="auth-main">${form}</div>
+      <div class="auth-main">${form}<div class="hajz-footer auth-footer"><div class="hajz-footer-brand">Creative Media</div><div class="hajz-footer-sub">كريتيف ميديا — تطوير وتسويق</div><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">773201030</a></div></div>
     </div>`;
 
   function renderSetup(s) {
     app.innerHTML = authShell(`<form class="auth-card" id="setup" autocomplete="off">
         <div style="text-align:end">${langSwitch()}</div>
-        <img class="mark" src="/img/icon.svg" alt="">
+        <img class="mark" src="/img/icon.svg?v=petrol2" alt="">
         <h1>${esc(T('setupTitle'))}</h1>
         <p class="sub">${esc(T('setupSub'))}</p>
         ${s.needsSetupCode ? `<label class="field"><span>${ic('lock')}${esc(T('setupCode'))}</span><input name="setupCode" required maxlength="12" placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false" style="letter-spacing:.15em;font-weight:700"><small>${esc(T('setupCodeHint'))}</small></label>` : ''}
@@ -219,7 +220,7 @@
   function renderLogin() {
     app.innerHTML = authShell(`<form class="auth-card" id="login">
         <div style="text-align:end">${langSwitch()}</div>
-        <img class="mark" src="/img/icon.svg" alt="">
+        <img class="mark" src="/img/icon.svg?v=petrol2" alt="">
         <h1>${esc(T('loginTitle'))}</h1>
         <p class="sub">${esc(T('loginSub'))}</p>
         ${demo ? `<p class="demo-note">${ic('sparkles')} ${esc(T('demoLogin'))} <b>${esc(demo.password)}</b></p>` : ''}
@@ -252,7 +253,7 @@
     app.innerHTML = `
       ${demo ? `<div class="demo-bar">${ic('sparkles')} ${esc(T('demoLogin'))} <b>${esc(demo.password)}</b></div>` : ''}
       <header class="top">
-        <img src="${esc(s.logo || '/img/icon.svg')}" alt="" width="36" height="36">
+        <img src="${esc(s.logo || '/img/icon.svg?v=petrol2')}" alt="" width="36" height="36">
         <div class="shop">${esc(s.name)}<small class="muted"><span class="status-dot ${s.acceptingBookings ? '' : 'off'}"></span>${esc(fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }))}</small></div>
         ${langSwitch()}
         <a class="btn sm" href="${API_PREFIX}/" target="_blank" rel="noopener">${ic('external')}<span class="hide-sm">${esc(T('viewPage'))}</span></a>

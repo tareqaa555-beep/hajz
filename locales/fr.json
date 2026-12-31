@@ -145,7 +145,7 @@
     "rateLimited": "Trop de tentatives, patientez un peu",
     "demoLogin": "Mode démo : le mot de passe est",
     "demoBlocked": "Désactivé dans la démo",
-    "authTagline": "Votre propre page de réservation. Sans abonnement ni commission.",
+    "authTagline": "Votre propre page de réservation.",
     "authPoint1": "Vos clients réservent 24h/24 via un lien ou un QR",
     "authPoint2": "Plannings de l’équipe, congés et pauses gérés pour vous",
     "authPoint3": "Rappels WhatsApp en un geste",

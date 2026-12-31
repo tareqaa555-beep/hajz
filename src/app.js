@@ -380,6 +380,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
       setupDone: store.db.setupDone,
       authed: auth.isAuthenticated(req, store.db),
       lang: store.settings.lang,
+      color: store.settings.color,
       needsSetupCode: !store.db.setupDone,
       demo: demo ? { password: demo.password, resetMinutes: demo.resetMinutes } : null,
       languages: LANGUAGES,
