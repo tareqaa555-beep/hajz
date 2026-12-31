@@ -181,6 +181,7 @@ test('bot flow: customer menu, office registration pending, supervisor approval,
   assert.equal(entity.subscription.state, 'trial', 'one free month starts at approval');
   assert.ok(entity.subscription.trialEndsAt > entity.subscription.startedAt);
   assert.ok(textsTo(OWNER).includes('/m/' + entity.publicCode), 'owner receives independent office link');
+  assert.ok(JSON.stringify(mergedTo(OWNER)).includes('"callback_data":"owner_panel"'), 'approval notification to owner carries the مكتبي button');
   assert.ok(entity.slug.startsWith('office-'), 'generated office slug');
 
   const officePage = await http('/m/' + entity.publicCode);
@@ -199,6 +200,17 @@ test('bot flow: customer menu, office registration pending, supervisor approval,
   assert.ok(lastTextTo(OWNER).includes('صالون النور التجريبي'), 'owner panel opens for the linked owner');
   await handle(cbUpdate(CUSTOMER, 'owner_panel'));
   assert.ok(lastTextTo(CUSTOMER).includes('غير مربوط بمكتب'), 'stranger has no office panel');
+
+  // Owner /start after approval: linked-office line + مكتبي button labelled with the office name.
+  await handle(msgUpdate(OWNER, '/start'));
+  assert.ok(lastTextTo(OWNER).includes('عندك مكتب مربوط بحسابك'), 'owner /start announces the linked office');
+  assert.ok(JSON.stringify(mergedTo(OWNER).slice(-2)).includes('مكتبي: صالون النور'), 'owner /start shows مكتبي button with the office name');
+
+  // Legacy unlinked office backfills its Telegram owner from the converted join request.
+  entity.telegramOwnerId = '';
+  entity.telegramChatId = '';
+  appU.locals.unified.ensureOfficeFields(entity);
+  assert.equal(entity.telegramOwnerId, String(OWNER), 'unlinked office backfills owner from converted join request');
 
   // Owner adds and edits a service from Telegram only for their own office.
   const store = entityStore(entity);
@@ -430,4 +442,24 @@ test('office customization via Telegram, photo upload, and referral points', asy
   assert.ok(page.text.includes('--brand2:'), 'second brand color variable rendered');
   const home = await http('/');
   assert.ok(home.text.includes('hajz-footer') && home.text.includes('Creative Media') && home.text.includes('773201030'), 'Creative Media footer on home');
+});
+
+test('supervisor can link an office to his own Telegram account and open its owner panel (dual role)', async () => {
+  const referred = bySlug(readRequests().find((r) => r.businessName === 'مكتب الإحالة التجريبي').convertedSlug);
+  assert.ok(referred, 'referred office exists');
+  await handle(cbUpdate(SUPERVISOR, 'sup_office:' + referred.id));
+  assert.ok(JSON.stringify(mergedTo(SUPERVISOR).slice(-2)).includes('sup_link_self:' + referred.id), 'supervisor office detail offers linking the office to his account');
+  await handle(cbUpdate(CUSTOMER, 'sup_link_self:' + referred.id));
+  assert.ok(lastTextTo(CUSTOMER).includes('للمشرف فقط'), 'non-supervisor cannot link an office to himself');
+  await handle(cbUpdate(SUPERVISOR, 'sup_link_self:' + referred.id));
+  assert.equal(referred.telegramOwnerId, String(SUPERVISOR), 'office linked to the supervisor Telegram account');
+  assert.ok(lastTextTo(SUPERVISOR).includes('مكتب الإحالة التجريبي'), 'linking lands the supervisor in the owner panel');
+  await handle(msgUpdate(SUPERVISOR, '/start'));
+  assert.ok(lastTextTo(SUPERVISOR).includes('عندك مكتب مربوط بحسابك'), 'dual-role /start announces the owned office');
+  const dualButtons = JSON.stringify(mergedTo(SUPERVISOR).slice(-2));
+  assert.ok(dualButtons.includes('"callback_data":"owner_panel"'), 'dual-role account sees the مكتبي button');
+  assert.ok(dualButtons.includes('"callback_data":"sup_menu"'), 'dual-role account still sees the supervisor button');
+  await handle(cbUpdate(SUPERVISOR, 'sup_office:' + referred.id));
+  await handle(cbUpdate(SUPERVISOR, 'sup_open_owner:' + referred.id));
+  assert.ok(lastTextTo(SUPERVISOR).includes('الخدمات:'), 'supervisor opens the office owner panel as its owner');
 });

@@ -304,6 +304,20 @@ function createUnifiedApp(o = {}) {
     let changed = false;
     if (!entity.publicCode) { entity.publicCode = generatePublicCode(); changed = true; }
     if (!entity.subscription || typeof entity.subscription !== 'object') { entity.subscription = { state: 'legacy_active' }; changed = true; }
+    // Backfill the Telegram owner link for offices converted before the link was copied
+    // onto the entity: the converted join request is the source of truth.
+    const convertedReq = () => readJoinRequests().find((r) => r.convertedSlug === entity.slug);
+    if (!entity.telegramOwnerId) {
+      const owner = convertedReq();
+      if (owner && owner.telegramOwnerId) {
+        entity.telegramOwnerId = String(owner.telegramOwnerId);
+        if (owner.telegramChatId) entity.telegramChatId = String(owner.telegramChatId);
+        changed = true;
+      }
+    } else if (!entity.telegramChatId) {
+      const owner = convertedReq();
+      if (owner && owner.telegramChatId) { entity.telegramChatId = String(owner.telegramChatId); changed = true; }
+    }
     return changed;
   }
   function subscriptionView(entity) {
@@ -1545,14 +1559,17 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     if (canWebApp(home)) rows.push([tg.webAppButton('احجز الآن', home)]);
     rows.push([tg.callbackButton('حجوزاتي', 'customer_bookings'), tg.callbackButton('الأقسام', 'customer_sections')]);
     rows.push([tg.callbackButton('نقاطي والإحالة 🎁', 'referral_panel')]);
-    if (ownerEntityFor(userId, userId)) rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
+    const owned = ownerEntityFor(userId, userId);
+    if (owned) rows.push([tg.callbackButton('📋 مكتبي: ' + String(publicView(owned).name || owned.slug).slice(0, 20), 'owner_panel')]);
     rows.push([tg.callbackButton('سجل مكتبك في حجز', 'register_office')]);
-    if (isSupervisor(userId)) rows.push([tg.callbackButton('لوحة المشرف', 'sup_menu')]);
+    if (isSupervisor(userId)) rows.push([tg.callbackButton('🛡️ لوحة المشرف', 'sup_menu')]);
     return tg.inlineKeyboard(rows);
   }
   async function sendMainMenu(update, intro) {
     const user = updateUser(update);
-    const text = (intro ? intro + '\n\n' : '') + 'أهلا بك في حجز\nاختر الجهة واحجز موعدك بدون تسجيل، أو افتح حجز كامل من زر احجز الآن.';
+    const owned = ownerEntityFor(user.id, user.id);
+    const ownedLine = owned ? `\nعندك مكتب مربوط بحسابك: «${publicView(owned).name}» — افتح لوحته من زر مكتبي.` : '';
+    const text = (intro ? intro + '\n\n' : '') + 'أهلا بك في حجز\nاختر الجهة واحجز موعدك بدون تسجيل، أو افتح حجز كامل من زر احجز الآن.' + ownedLine;
     return botReply(update, text, { replyMarkup: mainKeyboard(user.id) });
   }
   async function sendCustomerBookings(update) {
@@ -1622,14 +1639,14 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
   function notifySupervisors(text, rows) {
     for (const id of supervisorIds) botSend(id, text, { replyMarkup: rows ? tg.inlineKeyboard(rows) : undefined });
   }
-  function notifyOfficeActivated(entity, intro) {
+  async function notifyOfficeActivated(entity, intro) {
     const target = entity.telegramChatId || entity.telegramOwnerId;
-    if (!target) return;
+    if (!target) return false;
     const rows = [];
     const office = officeAbs(entity);
     if (canWebApp(office)) rows.push([tg.webAppButton('تطبيق مكتبي', office)]);
-    rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
-    botSend(target, `${intro || 'تم اعتماد مكتبك في حجز'}\nالحالة: ${subscriptionText(entity)}\nرابط تطبيق مكتبك المستقل: ${officeAbs(entity)}\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.`, { replyMarkup: tg.inlineKeyboard(rows) });
+    rows.push([tg.callbackButton('📋 مكتبي: ' + String(publicView(entity).name || entity.slug).slice(0, 20), 'owner_panel')]);
+    return botSend(target, `${intro || 'تم اعتماد مكتبك في حجز'}\nالحالة: ${subscriptionText(entity)}\nرابط تطبيق مكتبك المستقل: ${officeAbs(entity)}\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.`, { replyMarkup: tg.inlineKeyboard(rows) });
   }
   const digitsOnly = (v) => String(v || '').replace(/\D/g, '');
   const phoneKey = (v) => { let d = digitsOnly(v); if (d.startsWith('967')) d = d.slice(3); if (d.startsWith('0')) d = d.slice(1); return d; };
@@ -2085,10 +2102,13 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     const admin = adminAbs(entity);
     if (canWebApp(admin)) rows.push([tg.webAppButton('لوحة الحجز الكاملة', admin)]);
     if (canWebApp(absUrl(null, '/admin'))) rows.push([tg.webAppButton('لوحة المالك المركزية', absUrl(null, '/admin'))]);
+    const me = updateUser(update);
+    if (entity.telegramOwnerId && String(entity.telegramOwnerId) === String(me.id)) rows.push([tg.callbackButton('📋 فتح لوحة المكتب كمالك', 'sup_open_owner:' + entity.id)]);
+    else rows.push([tg.callbackButton('🔗 اربط هذا المكتب بحسابي كمالك', 'sup_link_self:' + entity.id)]);
     rows.push([tg.callbackButton('المكاتب', 'sup_offices'), tg.callbackButton('لوحة المشرف', 'sup_menu')]);
     return botReply(update, `${v.name}\n${v.typeLabel} · ${v.address || ''}\nالحالة: ${entity.status === 'suspended' ? 'موقوف' : 'مفعّل'} · ${subscriptionText(entity)}\nتلغرام مربوط: ${entity.telegramOwnerId ? 'نعم' : 'لا'}\nرابط تطبيق المكتب: ${officeAbs(entity)}\nصفحة الحجز: ${pageAbs(entity)}`, { replyMarkup: tg.inlineKeyboard(rows) });
   }
-  function provisionOfficeFromRequest(item) {
+  async function provisionOfficeFromRequest(item) {
     if (item.convertedSlug) { const existing = bySlug(item.convertedSlug); if (existing) return existing; }
     let slug = '';
     do { slug = `office-${crypto.randomBytes(3).toString('hex')}`; } while (bySlug(slug) || RESERVED.has(slug));
@@ -2126,7 +2146,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     item.convertedAt = new Date(subNowMs()).toISOString();
     item.subscriptionStartedAt = entity.subscription.startedAt;
     try { appFor(entity); } catch { /* tenant app builds on first request */ }
-    notifyOfficeActivated(entity);
+    await notifyOfficeActivated(entity);
     return entity;
   }
   async function handleSupervisorCallback(update, data) {
@@ -2146,7 +2166,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       ensureOfficeFields(entity);
       const paidUntil = extendSubscription30(entity);
       save();
-      notifyOfficeActivated(entity, 'تم تفعيل اشتراك مكتبك في حجز لمدة 30 يوم بعد مراجعة التحويل. ينتهي ' + shortDate(paidUntil) + '.');
+      await notifyOfficeActivated(entity, 'تم تفعيل اشتراك مكتبك في حجز لمدة 30 يوم بعد مراجعة التحويل. ينتهي ' + shortDate(paidUntil) + '.');
       return sendSupervisorOfficeDetail(update, entity);
     }
     if (data.startsWith('sup_toggle:')) {
@@ -2154,17 +2174,34 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       if (!entity) return botReply(update, 'المكتب غير موجود.');
       entity.status = entity.status === 'suspended' ? 'active' : 'suspended';
       save();
-      notifyOfficeActivated(entity, entity.status === 'suspended' ? 'تم إيقاف مكتبك من لوحة مشرف حجز ذلحين. تواصل مع المشرف إذا تحب إعادة التفعيل.' : 'تم تفعيل مكتبك في حجز.');
+      await notifyOfficeActivated(entity, entity.status === 'suspended' ? 'تم إيقاف مكتبك من لوحة مشرف حجز ذلحين. تواصل مع المشرف إذا تحب إعادة التفعيل.' : 'تم تفعيل مكتبك في حجز.');
       return sendSupervisorOfficeDetail(update, entity);
+    }
+    if (data.startsWith('sup_link_self:')) {
+      const entity = byId(data.slice('sup_link_self:'.length));
+      if (!entity) return botReply(update, 'المكتب غير موجود.');
+      ensureOfficeFields(entity);
+      entity.telegramOwnerId = String(user.id);
+      entity.telegramChatId = String(updateChatId(update) || user.id);
+      save();
+      await notifyOfficeActivated(entity, 'تم ربط مكتب «' + publicView(entity).name + '» بحسابك في تلغرام.');
+      return sendOwnerPanel(update, entity);
+    }
+    if (data.startsWith('sup_open_owner:')) {
+      const entity = byId(data.slice('sup_open_owner:'.length));
+      if (!entity) return botReply(update, 'المكتب غير موجود.');
+      return sendOwnerPanel(update, entity);
     }
     if (data.startsWith('sup_approve:')) {
       const requestId = data.slice('sup_approve:'.length);
       const list = readJoinRequests();
       const item = list.find((x) => x.id === requestId);
       if (!item || item.status === 'converted' || item.status === 'rejected') return botReply(update, 'هذا الطلب غير موجود أو تم حسمه من قبل.');
-      const entity = provisionOfficeFromRequest(item);
+      const entity = await provisionOfficeFromRequest(item);
       saveJoinRequests(list);
-      await botSend(updateChatId(update), `تم اعتماد المكتب «${publicView(entity).name}» وبدأت تجربته المجانية 30 يوم.\nرابط تطبيق المكتب: ${officeAbs(entity)}`);
+      const approveRows = [];
+      if (String(entity.telegramOwnerId || '') === String(user.id)) approveRows.push([tg.callbackButton('📋 مكتبي: ' + String(publicView(entity).name || entity.slug).slice(0, 20), 'owner_panel')]);
+      await botSend(updateChatId(update), `تم اعتماد المكتب «${publicView(entity).name}» وبدأت تجربته المجانية 30 يوم.\nرابط تطبيق المكتب: ${officeAbs(entity)}`, approveRows.length ? { replyMarkup: tg.inlineKeyboard(approveRows) } : {});
       return sendSupervisorJoins(update);
     }
     if (data.startsWith('sup_reject:')) {
@@ -2395,7 +2432,13 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
           save();
           awardReferralForOwner(item.telegramOwnerId);
           const chatId = entity.telegramChatId || entity.telegramOwnerId;
-          if (chatId) notifyTelegram(chatId, 'تم اعتماد مكتبك في حجز وبدأت تجربتك المجانية شهرا.\nرابط تطبيق مكتبك المستقل: ' + absUrl(req, '/m/' + entity.publicCode) + '\nافتح لوحتك من هنا في المحادثة: أرسل /start ثم اختر مكتبي.', {});
+          if (chatId) {
+            const officeUrl = absUrl(req, '/m/' + entity.publicCode);
+            const rows = [];
+            if (canWebApp(officeUrl)) rows.push([tg.webAppButton('تطبيق مكتبي', officeUrl)]);
+            rows.push([tg.callbackButton('📋 مكتبي: ' + String(publicView(entity).name || entity.slug).slice(0, 20), 'owner_panel')]);
+            notifyTelegram(chatId, 'تم اعتماد مكتبك في حجز وبدأت تجربتك المجانية شهرا.\nرابط تطبيق مكتبك المستقل: ' + officeUrl + '\nافتح لوحتك من زر مكتبي هنا وتابع حجوزاتك وعدل بياناتك.', { replyMarkup: tg.inlineKeyboard(rows) });
+          }
         }
       }
       item.convertedAt = new Date().toISOString();
@@ -2592,7 +2635,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     return res.status(500).json({ error: 'server_error' });
   });
 
-  app.locals.unified = { db, bySlug, byId, appFor };
+  app.locals.unified = { db, bySlug, byId, appFor, ensureOfficeFields };
   app.locals.telegram = { client: telegramClient, handleUpdate: handleTelegramUpdate, isSupervisor, supervisorIds: [...supervisorIds], enabled: botEnabled() };
   app.locals.flushAll = () => {
     for (const tenantApp of apps.values()) if (tenantApp.locals.store.flushStats) tenantApp.locals.store.flushStats();
