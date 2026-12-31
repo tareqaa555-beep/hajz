@@ -52,11 +52,19 @@ function createTelegramClient(options) {
 
   async function call(method, payload) {
     if (!token) throw new Error('telegram_not_configured');
-    const res = await fetchFn(base + '/' + method, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload || {}),
-    });
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch { /* ignore */ } }, 10000) : null;
+    let res;
+    try {
+      res = await fetchFn(base + '/' + method, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     let data = null;
     try { data = await res.json(); } catch { data = {}; }
     if (!res.ok || (data && data.ok === false)) {

@@ -1418,11 +1418,20 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   };
   async function botSend(chatId, text, opts = {}) {
     if (!chatId) return false;
-    try { await telegramClient.sendMessage(chatId, text, opts); return true; } catch { return false; }
+    try { await telegramClient.sendMessage(chatId, text, opts); return true; }
+    catch (err) {
+      console.error('telegram sendMessage failed:', err && err.description ? err.description : (err && err.message) || err);
+      if (opts && opts.replyMarkup) {
+        try { await telegramClient.sendMessage(chatId, text, {}); return true; }
+        catch (err2) { console.error('telegram sendMessage retry failed:', err2 && err2.description ? err2.description : (err2 && err2.message) || err2); return false; }
+      }
+      return false;
+    }
   }
   async function botEdit(chatId, messageId, text, opts = {}) {
     if (!chatId || !messageId || !telegramClient.editMessageText) return false;
-    try { await telegramClient.editMessageText(chatId, messageId, text, opts); return true; } catch { return false; }
+    try { await telegramClient.editMessageText(chatId, messageId, text, opts); return true; }
+    catch (err) { console.error('telegram editMessageText failed:', err && err.description ? err.description : (err && err.message) || err); return false; }
   }
   async function botAnswer(id, text) {
     if (!id || !telegramClient.answerCallbackQuery) return;
@@ -2045,6 +2054,13 @@ h1{font-size:24px;margin:4px 0 10px;color:#3a2a21}
   }
   async function handleTelegramUpdate(update) {
     if (!update || typeof update !== 'object') return;
+    if (Number.isInteger(update.update_id)) {
+      if (!Array.isArray(telegramState.processed)) telegramState.processed = [];
+      if (telegramState.processed.includes(update.update_id)) return;
+      telegramState.processed.push(update.update_id);
+      if (telegramState.processed.length > 300) telegramState.processed = telegramState.processed.slice(-300);
+      saveTelegramState();
+    }
     if (update.callback_query) return handleCallback(update);
     if (update.message) return handleMessage(update);
   }
