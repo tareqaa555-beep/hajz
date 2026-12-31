@@ -77,6 +77,7 @@
     "msgPhone": "HP",
     "msgNotes": "Catatan",
     "msgPending": "Menunggu konfirmasi kamu",
+    "msgWaRequest": "Permintaan booking baru menunggu konfirmasi kamu",
     "msgReminder": "Halo {name} 👋\nMengingatkan janji {service} kamu di {shop}:\n🗓️ {date} · {time}\nSampai jumpa!",
     "closedDay": "Tutup",
     "depositTitle": "Bayar DP {amount} untuk konfirmasi",

@@ -77,6 +77,7 @@
     "msgPhone": "Phone",
     "msgNotes": "Notes",
     "msgPending": "Waiting for your confirmation",
+    "msgWaRequest": "New booking request awaiting your confirmation",
     "msgReminder": "Hi {name} 👋\nJust a reminder of your {service} appointment at {shop}:\n🗓️ {date} · {time}\nSee you soon!",
     "closedDay": "Closed",
     "depositTitle": "Pay a {amount} deposit to confirm",

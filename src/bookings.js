@@ -51,7 +51,7 @@ function durationLabel(min, t) {
  * Returns { booking } or { error }.
  * admin: true for bookings the owner adds by hand (no notice/horizon rules, status confirmed).
  */
-function buildBooking(input, store, { now, admin = false } = {}) {
+function buildBooking(input, store, { now, admin = false, requireOwnerConfirm = false } = {}) {
   const s = store.settings;
   if (!admin && !s.acceptingBookings) return { error: 'closed' };
   const service = store.get('services', input && input.serviceId);
@@ -108,7 +108,7 @@ function buildBooking(input, store, { now, admin = false } = {}) {
       deposit,
       depositPaid: false,
       customer,
-      status: !deposit && (admin || s.autoConfirm) ? 'confirmed' : 'pending',
+      status: !deposit && (admin || (s.autoConfirm && !requireOwnerConfirm)) ? 'confirmed' : 'pending',
       telegramId,
       source: admin ? 'admin' : (telegramId ? 'telegram' : 'online'),
     },
@@ -138,6 +138,25 @@ function bookingMessage(b, settings, manageUrl) {
   if (b.deposit) out.push(`💳 ${t.msgDeposit}: ${formatMoney(b.deposit, settings.currency)}${b.depositPaid ? ' ✓' : ` (${t.msgUnpaid})`}`);
   if (b.status === 'pending') out.push('', `⏳ ${t.msgPending}`);
   if (manageUrl) out.push('', `🔗 ${manageUrl}`);
+  return out.join('\n');
+}
+
+function bookingWhatsAppText(b, settings, manageUrl) {
+  const t = strings(settings.lang);
+  const lang = settings.lang;
+  const line = '━━━━━━━━━━';
+  const head = b.status === 'pending' ? (t.msgWaRequest || t.msgNewBooking) : t.msgNewBooking;
+  const out = [`📅 *${head} #${b.no}*`, `🏪 ${settings.name}`, line];
+  out.push(`${b.emoji || '✨'} ${b.serviceName} · ${durationLabel(b.duration, t)}${b.price ? ` — ${formatMoney(b.price, settings.currency)}` : ''}`);
+  if (b.staffName) out.push(`👤 ${t.msgWith}: ${b.staffName}`);
+  out.push(`🗓️ ${dateLabel(b.date, lang)} · ${timeLabel(b.start, lang)}`);
+  out.push(line);
+  out.push(`🙋 ${t.msgCustomer}: ${b.customer.name}`);
+  if (b.customer.phone) out.push(`📞 ${t.msgPhone}: ${b.customer.phone}`);
+  if (b.customer.notes) out.push(`📝 ${t.msgNotes}: ${b.customer.notes}`);
+  if (b.deposit) out.push(`💳 ${t.msgDeposit}: ${formatMoney(b.deposit, settings.currency)}${b.depositPaid ? ' ✓' : ` (${t.msgUnpaid})`}`);
+  if (b.status === 'pending') out.push('', `⏳ ${t.msgPending}`);
+  if (manageUrl) out.push('', `🔗 ${t.manageLink ? `${t.manageLink}: ` : ''}${manageUrl}`);
   return out.join('\n');
 }
 
@@ -222,6 +241,7 @@ module.exports = {
   buildBooking,
   canCustomerCancel,
   bookingMessage,
+  bookingWhatsAppText,
   cancelMessage,
   reminderMessage,
   whatsappUrl,

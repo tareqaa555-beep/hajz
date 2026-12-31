@@ -368,6 +368,7 @@ function createUnifiedApp(o = {}) {
     const rows = [];
     const homeUrl = absUrl(null, '/');
     if (homeUrl.startsWith('https://')) rows.push([tg.webAppButton('لوحة مكتبي في حجز', absUrl(null, '/e/' + entity.slug)), tg.webAppButton('احجز الآن', homeUrl)]);
+    if (booking.status === 'pending') rows.push([tg.callbackButton('✅ تأكيد الحجز #' + booking.no, 'bk_confirm:' + booking.no), tg.callbackButton('❌ رفض الحجز #' + booking.no, 'bk_reject:' + booking.no)]);
     rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
     notifyTelegram(target, 'حجز جديد وصل لمكتبك\n' + lines.join('\n'), { replyMarkup: tg.inlineKeyboard(rows) });
   }
@@ -384,6 +385,7 @@ function createUnifiedApp(o = {}) {
         basePath: `/e/${entity.slug}`,
         telegramBotToken: telegramToken,
         telegramClient,
+        requireOwnerConfirm: true,
         onBookingCreated: (booking, settings) => { try { notifyOwnerNewBooking(entity, booking, settings); } catch { /* never break booking */ } },
       });
       apps.set(entity.id, app);
@@ -2011,12 +2013,29 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       setConv(convKey(chatId, user.id), { kind: 'owner_add_service', step: 'name', entityId: entity.id, data: {} });
       return botReply(update, 'خدمة جديدة\nاكتب اسم الخدمة:', { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('إلغاء', 'cancel_flow')]]) });
     }
+    if (data.startsWith('bk_confirm:') || data.startsWith('bk_reject:')) {
+      const no = Number(data.slice(data.indexOf(':') + 1));
+      const b = (store.bookings || []).find((x) => x.no === no);
+      if (!b) return botReply(update, 'هذا الحجز غير موجود في حجوزات مكتبك.');
+      if (b.status !== 'pending') return botReply(update, `الحجز #${b.no} حالته ذلحين: ${BOOKING_STATUS_AR[b.status] || b.status} — ما عاد يحتاج إجراء.`, { replyMarkup: ownerKeyboard(entity) });
+      if (data.startsWith('bk_confirm:')) {
+        store.updateBooking(b.id, { status: 'confirmed' });
+        try { const app = appFor(entity); if (app.locals.confirmBooking) app.locals.confirmBooking(b.id, pageAbs(entity) + '/'); } catch { /* the customer notice must never undo the owner's action */ }
+        const updated = store.getBooking(b.id) || b;
+        return botReply(update, `تم تأكيد الحجز #${updated.no} ووصل العميلَ إشعار التأكيد.\n${bookingLine(updated)}`, { replyMarkup: ownerKeyboard(entity) });
+      }
+      store.updateBooking(b.id, { status: 'cancelled' });
+      const updated = store.getBooking(b.id) || b;
+      if (updated.telegramId) await notifyTelegram(updated.telegramId, 'تم رفض حجزك في ' + store.settings.name + '\n' + updated.serviceName + ' · ' + updated.date + ' ' + B.timeLabel(Number(updated.start) || 0, 'ar') + '\nلإدارة الحجز افتح: ' + absUrl(null, `/e/${entity.slug}/b/${updated.token}`));
+      return botReply(update, `تم رفض الحجز #${updated.no} ووصل العميلَ إشعار الرفض.`, { replyMarkup: ownerKeyboard(entity) });
+    }
     if (data === 'owner_bookings') {
       const list = [...(store.bookings || [])].slice(-10).reverse();
       const text = list.length ? 'آخر حجوزات مكتبك:\n' + list.map((b) => bookingLine(b) + (b.customer && b.customer.phone ? ` · ${b.customer.phone}` : '')).join('\n') : 'ما في حجوزات لهذا المكتب بعد.';
       const rows = [];
       const admin = adminAbs(entity);
       if (canWebApp(admin)) rows.push([tg.webAppButton('لوحة الحجز الكاملة', admin)]);
+      for (const pb of list.filter((x) => x.status === 'pending').slice(0, 5)) rows.push([tg.callbackButton('✅ تأكيد #' + pb.no, 'bk_confirm:' + pb.no), tg.callbackButton('❌ رفض #' + pb.no, 'bk_reject:' + pb.no)]);
       rows.push([tg.callbackButton('مكتبي', 'owner_panel')]);
       return botReply(update, text, { replyMarkup: tg.inlineKeyboard(rows) });
     }
@@ -2263,7 +2282,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     }
     if (data === 'referral_panel') return sendReferralPanel(update);
     if (data.startsWith('sup_')) return handleSupervisorCallback(update, data);
-    if (data.startsWith('owner_') || data.startsWith('svc_') || data.startsWith('set_') || data.startsWith('cust_')) return handleOwnerCallback(update, data);
+    if (data.startsWith('owner_') || data.startsWith('svc_') || data.startsWith('set_') || data.startsWith('cust_') || data.startsWith('bk_')) return handleOwnerCallback(update, data);
     return botReply(update, 'اختر من القائمة:', { replyMarkup: mainKeyboard(user.id) });
   }
   async function handleMessage(update) {

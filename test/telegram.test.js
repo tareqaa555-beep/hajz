@@ -274,9 +274,54 @@ test('bot flow: customer menu, office registration pending, supervisor approval,
   assert.ok(stored, 'booking stored in the office tenant');
   assert.equal(stored.telegramId, String(CUSTOMER), 'validated Telegram id stored on the booking');
   assert.equal(stored.source, 'telegram');
+  assert.equal(stored.status, 'pending', 'platform booking waits for owner confirmation instead of auto-confirming');
+  assert.equal(bookingRes.json.status, 'pending', 'API reports the pending status to the customer page');
   const newTexts = sent.slice(sentBefore);
-  assert.ok(newTexts.some((m) => m.chatId === String(CUSTOMER) && m.text.includes('تم تأكيد حجزك')), 'customer Telegram confirmation sent');
-  assert.ok(newTexts.some((m) => m.chatId === String(OWNER) && m.text.includes('حجز جديد وصل لمكتبك')), 'office owner Telegram alert sent');
+  const custTexts = newTexts.filter((m) => m.chatId === String(CUSTOMER));
+  assert.ok(custTexts.some((m) => m.text.includes('تم استلام طلبك بانتظار التأكيد')), 'customer gets a received-pending receipt at creation');
+  assert.ok(!custTexts.some((m) => m.text.includes('تم تأكيد حجزك')), 'customer is NOT told the booking is confirmed before the owner acts');
+  const ownerAlert = newTexts.find((m) => m.chatId === String(OWNER) && m.text.includes('حجز جديد وصل لمكتبك'));
+  assert.ok(ownerAlert, 'office owner Telegram alert sent');
+  assert.ok(JSON.stringify(ownerAlert.opts).includes('"callback_data":"bk_confirm:' + stored.no + '"'), 'owner alert carries a confirm button');
+  assert.ok(JSON.stringify(ownerAlert.opts).includes('"callback_data":"bk_reject:' + stored.no + '"'), 'owner alert carries a reject button');
+  // The customer's WhatsApp button carries the full details to the office (link text only, nothing sent).
+  const waText = decodeURIComponent(String(bookingRes.json.whatsappUrl).split('text=')[1] || '');
+  assert.ok(waText.includes(store.settings.name), 'WhatsApp text names the office');
+  assert.ok(waText.includes('خدمة اختبار البوت'), 'WhatsApp text names the service');
+  assert.ok(waText.includes('45'), 'WhatsApp text includes the duration');
+  assert.ok(waText.includes('2345'), 'WhatsApp text includes the price');
+  assert.ok(waText.includes('زبون اختبار'), 'WhatsApp text includes the customer name');
+  assert.ok(waText.includes('+967777123456'), 'WhatsApp text includes the customer phone');
+  assert.ok(waText.includes('/b/' + stored.token), 'WhatsApp text includes the manage link');
+  assert.ok(waText.includes('منتظر تأكيدك'), 'WhatsApp text wording stays pending-compatible before owner confirmation');
+  // A stranger pressing confirm does nothing.
+  await handle(cbUpdate(CUSTOMER, 'bk_confirm:' + stored.no));
+  assert.equal(store.getBooking(stored.id).status, 'pending', 'non-owner cannot confirm the booking');
+  // The owner confirms from Telegram: status flips and only then the customer is told.
+  const beforeConfirm = sent.length;
+  await handle(cbUpdate(OWNER, 'bk_confirm:' + stored.no));
+  assert.equal(store.getBooking(stored.id).status, 'confirmed', 'owner Telegram confirm marks the booking confirmed');
+  assert.ok(sent.slice(beforeConfirm).some((m) => m.chatId === String(CUSTOMER) && m.text.includes('تم تأكيد حجزك')), 'customer confirmation sent after owner confirm');
+  assert.ok(lastTextTo(OWNER).includes('تم تأكيد الحجز #' + stored.no), 'owner sees the confirmation result in the bot panel');
+  // Second booking, rejected by the owner from Telegram.
+  const rejRes = await http('/e/' + entity.slug + '/api/bookings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' },
+    body: JSON.stringify({
+      serviceId: added.id,
+      date: '2026-11-03',
+      start: 660,
+      customer: { name: 'زبون مرفوض', phone: '+967777999888', email: '', notes: '' },
+      telegramInitData: makeInitData(CUSTOMER),
+    }),
+  });
+  assert.equal(rejRes.status, 200, 'second booking created: ' + rejRes.text.slice(0, 200));
+  const rej = store.bookings.find((b) => b.no === rejRes.json.no);
+  assert.ok(rej && rej.status === 'pending', 'second booking starts pending');
+  const beforeReject = sent.length;
+  await handle(cbUpdate(OWNER, 'bk_reject:' + rej.no));
+  assert.equal(store.getBooking(rej.id).status, 'cancelled', 'owner Telegram reject cancels the booking');
+  assert.ok(sent.slice(beforeReject).some((m) => m.chatId === String(CUSTOMER) && m.text.includes('تم رفض حجزك')), 'customer rejection sent after owner reject');
   await handle(cbUpdate(CUSTOMER, 'customer_bookings'));
   assert.ok(lastTextTo(CUSTOMER).includes('خدمة اختبار البوت'), 'customer sees their Telegram booking in chat');
 

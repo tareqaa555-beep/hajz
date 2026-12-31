@@ -77,6 +77,7 @@
     "msgPhone": "Téléphone",
     "msgNotes": "Remarques",
     "msgPending": "En attente de votre confirmation",
+    "msgWaRequest": "Nouvelle demande de réservation en attente de votre confirmation",
     "msgReminder": "Bonjour {name} 👋\nPetit rappel de votre rendez-vous {service} chez {shop} :\n🗓️ {date} · {time}\nÀ bientôt !",
     "closedDay": "Fermé",
     "depositTitle": "Versez un acompte de {amount} pour confirmer",

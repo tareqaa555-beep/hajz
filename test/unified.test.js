@@ -318,6 +318,8 @@ test('entities are isolated: bookings, slots, admin lists and passwords', async 
   salonToken = salonBook.json.token;
   assert.ok(salonBook.json.icsUrl.includes('/e/salon-abood/b/'), 'icsUrl is entity-prefixed');
   assert.ok(salonBook.json.manageUrl.includes('/e/salon-abood/b/'), 'manageUrl is entity-prefixed');
+  assert.equal(salonBook.json.status, 'pending', 'platform bookings wait for owner confirmation');
+  assert.ok(decodeURIComponent(salonBook.json.whatsappUrl.split('text=')[1]).includes('/e/salon-abood/b/' + salonToken), 'WhatsApp button text carries the manage link');
 
   const clinicStore = entityStore('clinic-tajribi');
   const clinicService = clinicStore.sorted('services')[0];

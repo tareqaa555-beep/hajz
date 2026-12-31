@@ -77,6 +77,7 @@
     "msgPhone": "फ़ोन",
     "msgNotes": "नोट्स",
     "msgPending": "आपकी पुष्टि का इंतज़ार",
+    "msgWaRequest": "आपकी पुष्टि की प्रतीक्षा में नई बुकिंग का अनुरोध",
     "msgReminder": "नमस्ते {name} 👋\n{shop} में आपके {service} अपॉइंटमेंट की याद दिला रहे हैं:\n🗓️ {date} · {time}\nजल्द मिलते हैं!",
     "closedDay": "बंद",
     "depositTitle": "पक्का करने के लिए {amount} एडवांस दें",

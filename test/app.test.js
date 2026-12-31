@@ -104,6 +104,7 @@ test('booking a slot: confirmation, WhatsApp, manage link, calendar file', async
   assert.match(msg, /Haircut/);
   assert.match(msg, /Sara Ali/);
   assert.match(msg, /10:00/);
+  assert.ok(msg.includes('/b/' + r.json.token), 'WhatsApp button text carries the full details plus the manage link');
 
   const manage = await call('GET', `/b/${r.json.token}`);
   assert.equal(manage.status, 200);

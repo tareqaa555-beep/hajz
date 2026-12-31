@@ -150,7 +150,7 @@ function intlPhone(phone, shopWhatsapp) {
   return digits;
 }
 
-function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = null, branding = null, basePath = '', telegramBotToken = '', onBookingCreated = null, telegramClient = null }) {
+function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = null, branding = null, basePath = '', telegramBotToken = '', onBookingCreated = null, telegramClient = null, requireOwnerConfirm = false }) {
   const store = new Store(dataDir);
   if (basePath && store.db.publicUrl) {
     try {
@@ -247,6 +247,14 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     }
     if (b.telegramId) tgSend(b.telegramId, 'تم تأكيد حجزك في ' + store.settings.name + '\n' + b.serviceName + ' · ' + whenOf(b) + '\nلإدارة الحجز أو إلغائه افتح: ' + url);
     store.updateBooking(b.id, { confirmSent: true });
+  }
+
+  /** Pending owner confirmation: tell the (Telegram) customer the request was received, once. */
+  function sendPendingReceipt(b, base) {
+    if (!b || b.pendingSent || b.status !== 'pending' || !b.telegramId) return;
+    const url = `${base}b/${b.token}`;
+    tgSend(b.telegramId, 'تم استلام طلبك بانتظار التأكيد في ' + store.settings.name + '\n' + b.serviceName + ' · ' + whenOf(b) + '\nلإدارة الحجز أو إلغائه افتح: ' + url);
+    store.updateBooking(b.id, { pendingSent: true });
   }
 
   function askForDeposit(b, base) {
@@ -408,7 +416,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     if (bookLimited(req.ip)) return res.status(429).json({ error: 'rate_limited' });
     const body = req.body || {};
     if (body.telegramInitData && !body.telegramId) { const tid = telegramIdFromInitData(body.telegramInitData); if (tid) body.telegramId = tid; }
-    const result = B.buildBooking(body, store, { now: now() });
+    const result = B.buildBooking(body, store, { now: now(), requireOwnerConfirm });
     if (result.error) return res.status(result.error === 'slot_taken' ? 409 : 400).json(result);
     const b = store.addBooking(result.booking);
     try { if (onBookingCreated) onBookingCreated(b, store.settings); } catch { /* telegram notify must never break booking */ }
@@ -416,7 +424,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     rememberBase(req);
     notify.alertOwner(store, text, { url: `${baseUrl(req)}admin#home`, path: `${urlPrefix(req)}/admin#home` });
     if (b.status === 'confirmed') sendConfirmation(b, baseUrl(req));
-    else askForDeposit(b, baseUrl(req));
+    else { sendPendingReceipt(b, baseUrl(req)); askForDeposit(b, baseUrl(req)); }
     res.json({
       payOnline: !!b.deposit && !demo && payments.ready(payments.cfgOf(store)),
       no: b.no,
@@ -427,7 +435,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
       paymentLink: b.deposit ? store.settings.paymentLink : '',
       manageUrl: manageUrl(req, b),
       icsUrl: `${urlPrefix(req)}/b/${b.token}.ics`,
-      whatsappUrl: B.whatsappUrl(store.settings.whatsapp, text),
+      whatsappUrl: B.whatsappUrl(store.settings.whatsapp, B.bookingWhatsAppText(b, store.settings, manageUrl(req, b))),
       staffName: b.staffName,
     });
   });
@@ -727,6 +735,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
   }
   app.locals.runReminders = sendReminders;
   app.locals.store = store;
+  app.locals.confirmBooking = (id, base) => { const bb = store.getBooking(id); if (bb) sendConfirmation(bb, base || publicBase()); };
   app.locals.setupCode = store.db.setupCode;
   return app;
 }

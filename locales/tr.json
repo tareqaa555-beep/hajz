@@ -77,6 +77,7 @@
     "msgPhone": "Telefon",
     "msgNotes": "Notlar",
     "msgPending": "Onayını bekliyor",
+    "msgWaRequest": "Onayınız bekleyen yeni rezervasyon talebi",
     "msgReminder": "Merhaba {name} 👋\n{shop}’daki {service} randevunu hatırlatmak istedik:\n🗓️ {date} · {time}\nGörüşmek üzere!",
     "closedDay": "Kapalı",
     "depositTitle": "Onaylamak için {amount} kapora öde",

@@ -77,6 +77,7 @@
     "msgPhone": "الجوال",
     "msgNotes": "ملاحظات",
     "msgPending": "منتظر تأكيدك",
+    "msgWaRequest": "طلب حجز جديد بانتظار تأكيدكم",
     "msgReminder": "أهلًا {name} 👋\nبنذكرك بموعد {service} في {shop}:\n🗓️ {date} · {time}\nمنتظرينك!",
     "closedDay": "مغلق",
     "depositTitle": "ادفع عربون {amount} عشان يتأكد الحجز",
