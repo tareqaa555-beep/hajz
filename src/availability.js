@@ -87,6 +87,7 @@ function busyFor(memberId, date, { bookings, blocks, services }) {
   const busy = [];
   for (const b of bookings) {
     if (b.date !== date || !occupies(b)) continue;
+    if (b.kind && b.kind !== 'hour') continue; // day/nights/trip bookings use period availability
     if ((b.staffId || '') !== (memberId || '')) continue;
     const svc = services.find((s) => s.id === b.serviceId);
     const buffer = b.buffer !== undefined ? b.buffer : svc ? Number(svc.buffer) || 0 : 0;
@@ -159,6 +160,92 @@ function pickStaff(staffIds, date, bookings) {
   return [...staffIds].sort((a, b) => load(a) - load(b))[0];
 }
 
+// ---------- per-service booking kinds ----------
+// hour: start-time slots (clinics, salons, coach, other). day: one full day.
+// nights: hotel check-in/check-out with per-night inventory. trip: scheduled
+// departure with a seat/passenger capacity (travel trips, transport).
+const KINDS = ['hour', 'day', 'nights', 'trip'];
+function kindOf(service) {
+  if (service && KINDS.includes(service.bookingKind)) return service.bookingKind;
+  if (service && Number(service.duration) >= 480) return 'day'; // legacy full-day services
+  return 'hour';
+}
+const unitsOf = (service) => {
+  const kind = kindOf(service);
+  if (kind === 'trip') return Math.max(1, Number(service.capacity) || 1);
+  return Math.max(1, Number(service.units) || 1);
+};
+const occupiesDate = (b, date) => {
+  if (!occupies(b)) return false;
+  const kind = b.kind || (Number(b.duration) >= 1440 || Number(b.duration) >= 480 ? 'day' : 'hour');
+  if (kind === 'nights') return b.date && b.endDate ? date >= b.date && date < b.endDate : date === b.date;
+  if (kind === 'day' || kind === 'trip') return b.date === date;
+  return Number(b.duration) >= 480 && b.date === date; // legacy 480m+ hour bookings block the day
+};
+
+/**
+ * All candidate starts on a date with a taken flag (for showing «محجوز»).
+ * Same rules as slotsFor; a start is taken when no eligible member is free.
+ */
+function slotsWithTaken({ settings, service, staff, bookings, blocks, services, date, now, staffId = '', ignoreRules = false, excludeBookingId = '' }) {
+  if (!isDate(date) || !service) return [];
+  const step = Math.max(5, Number(settings.slotStep) || 30);
+  const duration = Math.max(5, Number(service.duration) || 30);
+  const buffer = Math.max(0, Number(service.buffer) || 0);
+  if (!ignoreRules) {
+    const ahead = daysBetween(now.date, date);
+    if (ahead < 0 || ahead > (Number(settings.maxDays) || 30)) return [];
+  }
+  const earliest = ignoreRules || date !== now.date ? -1 : now.minutes + (Number(settings.minNotice) || 0);
+  let members = staffFor(service, staff);
+  if (staffId) members = members.filter((m) => m.id === staffId);
+  const ctx = { bookings: bookings.filter((b) => b.id !== excludeBookingId), blocks, services };
+  const freeByStart = new Map();
+  const allStarts = new Set();
+  for (const m of members) {
+    const hours = workingHours(settings, m.id ? m : null, date);
+    if (!hours) continue;
+    const busy = busyFor(m.id, date, ctx);
+    for (let t = hours[0]; t + duration <= hours[1]; t += step) {
+      if (t < earliest) continue;
+      allStarts.add(t);
+      const end = t + duration + buffer;
+      if (!busy.some(([b0, b1]) => overlaps(t, end, b0, b1))) {
+        if (!freeByStart.has(t)) freeByStart.set(t, []);
+        freeByStart.get(t).push(m.id);
+      }
+    }
+  }
+  return [...allStarts].sort((a, b) => a - b).map((start) => ({ start, taken: !freeByStart.has(start), staffIds: freeByStart.get(start) || [] }));
+}
+
+/**
+ * Remaining units per date for day/nights/trip services.
+ * opts.departure (minutes) limits trip bookings to one departure time.
+ */
+function periodAvailability({ settings, bookings, blocks = [], service, from, to, departure = null, excludeBookingId = '' }) {
+  if (!service || !isDate(from) || !isDate(to) || to < from) return [];
+  const units = unitsOf(service);
+  const kind = kindOf(service);
+  const out = [];
+  for (let date = from; ; date = addDays(date, 1)) {
+    let used = 0;
+    for (const b of bookings) {
+      if (b.id === excludeBookingId) continue;
+      if (b.serviceId !== service.id) continue;
+      if (!occupiesDate(b, date)) continue;
+      if (kind === 'trip' && departure !== null && departure !== undefined && departure !== '' && Number(b.start) !== Number(departure)) continue;
+      used += Math.max(1, Number(b.qty) || 1);
+    }
+    let remaining = units - used;
+    const blocked = blocks.some((k) => k.date === date && k.allDay && !k.staffId);
+    if (blocked) remaining = 0;
+    out.push({ date, remaining: Math.max(0, remaining), units, available: remaining > 0 });
+    if (date === to) break;
+  }
+  return out;
+}
+
 module.exports = {
   ACTIVE,
   isDate,
@@ -173,4 +260,10 @@ module.exports = {
   slotsFor,
   openDays,
   pickStaff,
+  KINDS,
+  kindOf,
+  unitsOf,
+  occupiesDate,
+  slotsWithTaken,
+  periodAvailability,
 };

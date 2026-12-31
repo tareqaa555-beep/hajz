@@ -137,6 +137,20 @@ TYPES.men_salon = TYPES.barber;
 TYPES.women_salon = TYPES.salon;
 TYPES.dental_clinic = TYPES.clinic;
 
+const KIND_FIELDS = {
+  park_chalet: { chalet: { bookingKind: 'day' } },
+  hotel: {
+    single: { bookingKind: 'nights', units: 5 },
+    double: { bookingKind: 'nights', units: 4 },
+    suite: { bookingKind: 'nights', units: 2 },
+  },
+  travel_tourism: { trip: { bookingKind: 'trip', capacity: 20, departureTimes: [540] } },
+  transport: {
+    seat: { bookingKind: 'trip', capacity: 20, from: 'صنعاء', to: 'عدن', departureTimes: [480, 840] },
+    private: { bookingKind: 'trip', capacity: 1, from: 'صنعاء', to: 'عدن', departureTimes: [480, 840] },
+  },
+};
+
 function loadSample(store, type, lang) {
   const def = TYPES[type] || TYPES.other;
   const ar = lang === 'ar';
@@ -151,7 +165,7 @@ function loadSample(store, type, lang) {
     const [name, description] = text[key];
     store.add(
       'services',
-      { name, description, emoji, duration, buffer, price: ar ? priceAr : priceEn, active: true, staffIds: who.map((k) => staffIds[k]) },
+      { name, description, emoji, duration, buffer, price: ar ? priceAr : priceEn, active: true, staffIds: who.map((k) => staffIds[k]), bookingKind: 'hour', ...((KIND_FIELDS[type] || {})[key] || {}) },
       { save: false }
     );
   }

@@ -78,7 +78,7 @@ ${extra}
 <link rel="stylesheet" id="font-css" href="${esc(fontHref(s.font, lang))}">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
-<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-petrol1">
+<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-kinds1">
 <style id="vars">:root{--brand:${color};--brand2:${safeColor2(s.color2)};--font:${fontStack(s.font)}}</style>
 </head>`;
 }
@@ -177,6 +177,12 @@ function renderBookingPage({ settings: s, services, staff, lang, baseUrl, basePa
       emoji: x.emoji || '',
       hue: hueFor(x.name),
       staffIds: x.staffIds || [],
+      bookingKind: x.bookingKind || (Number(x.duration) >= 480 ? 'day' : 'hour'),
+      capacity: Number(x.capacity) || 0,
+      units: Number(x.units) || 1,
+      from: x.from || '',
+      to: x.to || '',
+      departureTimes: Array.isArray(x.departureTimes) ? x.departureTimes : [],
     })),
     staff: team.map((m) => ({ id: m.id, name: m.name, title: m.title || '', photo: withBase(m.photo, basePath), hue: hueFor(m.name) })),
   };
@@ -185,7 +191,7 @@ function renderBookingPage({ settings: s, services, staff, lang, baseUrl, basePa
       (x) => `<button type="button" class="svc" data-service="${esc(x.id)}" style="--h:${hueFor(x.name)}">
       <span class="tile">${esc(x.emoji || initials(x.name))}</span>
       <span class="svc-body"><b>${esc(x.name)}</b>${x.description ? `<small>${esc(x.description)}</small>` : ''}
-        <span class="meta">${icon('hourglass', 'i xs')}${esc(B.durationLabel(Number(x.duration) || 30, t))}${Number(x.price) ? `<span class="price">${esc(B.formatMoney(x.price, s.currency))}</span>` : ''}</span></span>
+        <span class="meta">${icon('hourglass', 'i xs')}${esc(x.bookingKind === 'nights' ? `${B.formatMoney(Number(x.price) || 0, s.currency)} ${t.perNight || ''}` : x.bookingKind === 'day' ? (t.fullDay || '') : x.bookingKind === 'trip' && (x.from || x.to) ? `${esc(x.from || '')} ← ${esc(x.to || '')}` : B.durationLabel(Number(x.duration) || 30, t))}${Number(x.price) && x.bookingKind !== 'nights' ? `<span class="price">${esc(B.formatMoney(x.price, s.currency))}</span>` : ''}</span></span>
       ${icon('chevron', 'i chev')}
     </button>`
     )
@@ -239,7 +245,7 @@ ${footer({ s, t, lang, team, basePath })}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>window.HAJZ=${inlineJson(clientData)};</script>
-<script src="${basePath}/js/book.js?v=${VERSION}" defer></script>
+<script src="${basePath}/js/book.js?v=${VERSION}-kinds1" defer></script>
 <script>(function(){var i=document.getElementById('svc-search');if(!i)return;i.addEventListener('input',function(){var q=i.value.trim().toLowerCase();document.querySelectorAll('#step-service .svc').forEach(function(b){b.hidden=q!==''&&b.textContent.toLowerCase().indexOf(q)===-1;});});})();</script>
 </body>
 </html>`;
@@ -267,7 +273,7 @@ ${shopHeader({ s, t, lang, now, languages: [], basePath })}
       <span class="pill ${statusCls}">${esc(t[`status_${b.status}`])}</span></div>
     </div>
     <dl class="kv">
-      <div><dt>${icon('calendar')}${esc(t.when)}</dt><dd>${esc(B.dateLabel(b.date, lang))}<br><b>${esc(B.timeLabel(b.start, lang))} – ${esc(B.timeLabel(b.end, lang))}</b></dd></div>
+      <div><dt>${icon('calendar')}${esc(t.when)}</dt><dd>${esc(B.whenLabel(b, lang))}</dd></div>
       ${b.staffName ? `<div><dt>${icon('user')}${esc(t.with)}</dt><dd>${esc(b.staffName)}</dd></div>` : ''}
       <div><dt>${icon('hourglass')}${esc(t.duration)}</dt><dd>${esc(B.durationLabel(b.duration, t))}</dd></div>
       ${b.price ? `<div><dt>${icon('cash')}${esc(t.price)}</dt><dd>${esc(B.formatMoney(b.price, s.currency))}</dd></div>` : ''}

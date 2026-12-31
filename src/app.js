@@ -101,8 +101,19 @@ function cleanSettings(input) {
   return out;
 }
 
+const cleanDepartures = (v) => {
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
+  const mins = list.map((x) => {
+    if (typeof x === 'number') return Math.round(x);
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(x).trim());
+    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+  }).filter((n) => Number.isInteger(n) && n >= 0 && n < 24 * 60);
+  return [...new Set(mins)].sort((a, b) => a - b).slice(0, 12);
+};
+
 function cleanService(input, store) {
   const staffIds = Array.isArray(input.staffIds) ? input.staffIds.map(String).filter((id) => store.get('staff', id)) : [];
+  const kind = A.KINDS.includes(input.bookingKind) ? input.bookingKind : 'hour';
   return {
     name: str(input.name, 100),
     description: str(input.description, 400),
@@ -112,6 +123,12 @@ function cleanService(input, store) {
     price: num(input.price),
     active: input.active === undefined ? true : bool(input.active),
     staffIds,
+    bookingKind: kind,
+    capacity: int(input.capacity, 1, 500, 20),
+    units: int(input.units, 1, 100, 1),
+    from: str(input.from, 60),
+    to: str(input.to, 60),
+    departureTimes: cleanDepartures(input.departureTimes),
   };
 }
 
@@ -221,7 +238,7 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
   const tx = () => strings(store.settings.lang);
   const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
   const fill = (tpl, v) => Object.entries(v).reduce((o, [k, x]) => o.split(`{${k}}`).join(x), tpl);
-  const whenOf = (b) => `${B.dateLabel(b.date, store.settings.lang)} · ${B.timeLabel(b.start, store.settings.lang)}`;
+  const whenOf = (b) => B.whenLabel(b, store.settings.lang);
   const WA_KINDS = [
     { key: 'confirmed', defaultName: 'hajz_confirmed', params: ['name', 'service', 'when', 'link'], sample: { en: 'Hi {{1}}! Your booking for {{2}} on {{3}} is confirmed ✅ Details or changes: {{4}}', ar: 'أهلًا يا {{1}}! حجزك لـ {{2}} يوم {{3}} تأكد ✅ للتفاصيل أو التعديل: {{4}}' } },
     { key: 'reminder', defaultName: 'hajz_reminder', params: ['name', 'service', 'when', 'link'], sample: { en: 'Hi {{1}}, a reminder of your {{2}} tomorrow: {{3}}. Need to change it? {{4}}', ar: 'أهلًا يا {{1}}، بنذكرك بموعد {{2}} غدوة: {{3}}. تشتي تغيّره؟ {{4}}' } },
@@ -401,15 +418,37 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     const service = store.get('services', str(req.query.service, 20));
     if (!service || service.active === false) return res.status(404).json({ error: 'invalid_service' });
     const count = Math.min(60, Math.max(1, Number(store.settings.maxDays) || 30) + 1);
+    if (A.kindOf(service) !== 'hour') {
+      const n = now();
+      const from = n.date;
+      const to = A.addDays(from, count - 1);
+      const periods = A.periodAvailability({ ...engineArgs(), service, from, to });
+      return res.json({ days: periods.map((x) => ({ date: x.date, available: x.available, remaining: x.remaining, units: x.units })) });
+    }
     res.json({ days: A.openDays({ ...engineArgs(), service, now: now(), staffId: str(req.query.staff, 20) }, count) });
+  });
+
+  api.get('/periods', (req, res) => {
+    const service = store.get('services', str(req.query.service, 20));
+    if (!service || service.active === false) return res.status(404).json({ error: 'invalid_service' });
+    const n = now();
+    const from = A.isDate(str(req.query.from, 10)) ? str(req.query.from, 10) : n.date;
+    let to = A.isDate(str(req.query.to, 10)) ? str(req.query.to, 10) : A.addDays(from, Math.min(60, Math.max(1, Number(store.settings.maxDays) || 30)));
+    if (A.daysBetween(from, to) > 90) to = A.addDays(from, 90);
+    const departure = req.query.departure === undefined || req.query.departure === '' ? null : Number(req.query.departure);
+    res.json({ periods: A.periodAvailability({ ...engineArgs(), service, from, to, departure }) });
   });
 
   api.get('/slots', (req, res) => {
     const service = store.get('services', str(req.query.service, 20));
     if (!service || service.active === false) return res.status(404).json({ error: 'invalid_service' });
     const date = str(req.query.date, 10);
+    if (req.query.includeTaken === '1' && A.kindOf(service) === 'hour') {
+      const slots = A.slotsWithTaken({ ...engineArgs(), service, now: now(), date, staffId: str(req.query.staff, 20) });
+      return res.json({ date, slots: slots.map((s) => ({ start: s.start, taken: !!s.taken })) });
+    }
     const slots = A.slotsFor({ ...engineArgs(), service, now: now(), date, staffId: str(req.query.staff, 20) });
-    res.json({ date, slots: slots.map((s) => ({ start: s.start })) });
+    res.json({ date, slots: slots.map((s) => ({ start: s.start, taken: false })) });
   });
 
   api.post('/bookings', (req, res) => {
@@ -636,16 +675,30 @@ function createApp({ dataDir, setupCode, demo = null, quiet = false, clock = nul
     const b = store.getBooking(req.params.id);
     if (!b) return res.status(404).json({ error: 'not_found' });
     const body = req.body || {};
-    if (body.date !== undefined || body.start !== undefined) {
+    if (body.date !== undefined || body.start !== undefined || body.checkIn !== undefined || body.checkOut !== undefined || body.qty !== undefined) {
       // Reschedule: re-check availability, ignoring this booking itself.
       const result = B.buildBooking(
-        { serviceId: b.serviceId, staffId: body.staffId !== undefined ? body.staffId : b.staffId, date: body.date || b.date, start: body.start !== undefined ? body.start : b.start, customer: b.customer, excludeBookingId: b.id },
+        {
+          serviceId: b.serviceId,
+          staffId: body.staffId !== undefined ? body.staffId : b.staffId,
+          date: body.checkIn || body.date || b.date,
+          checkIn: body.checkIn !== undefined ? body.checkIn : b.date,
+          checkOut: body.checkOut !== undefined ? body.checkOut : b.endDate,
+          qty: body.qty !== undefined ? body.qty : b.qty,
+          start: body.start !== undefined ? body.start : b.start,
+          customer: b.customer,
+          excludeBookingId: b.id,
+        },
         store,
         { now: now(), admin: true }
       );
       if (result.error) return res.status(409).json(result);
-      const { date, start, end, staffId, staffName } = result.booking;
-      return res.json(store.updateBooking(b.id, { date, start, end, staffId, staffName, reminded: false }));
+      const nb = result.booking;
+      return res.json(store.updateBooking(b.id, {
+        date: nb.date, start: nb.start, end: nb.end, duration: nb.duration, endDate: nb.endDate, nights: nb.nights,
+        qty: nb.qty, unitPrice: nb.unitPrice, price: nb.price, kind: nb.kind, routeFrom: nb.routeFrom, routeTo: nb.routeTo,
+        staffId: nb.staffId, staffName: nb.staffName, reminded: false,
+      }));
     }
     const patch = {};
     if (body.status !== undefined) {

@@ -102,7 +102,24 @@
     "mailPayDeposit": "एडवांस भरें",
     "mailReminderTitle": "कल: {service}",
     "mailReminderBody": "नमस्ते {name}, कल की आपकी बुकिंग की याद दिला रहे हैं।\n\n{service}\n{when}\n{place}",
-    "msgDepositPaidOnline": "एडवांस ऑनलाइन भरा — बुकिंग"
+    "msgDepositPaidOnline": "एडवांस ऑनलाइन भरा — बुकिंग",
+    "bookedWord": "Booked",
+    "fullDay": "Full day",
+    "perNight": "/ night",
+    "nightWord": "night",
+    "nightsUnit": "nights",
+    "dayUnit": "day",
+    "seatsUnit": "seats",
+    "passengersWord": "passengers",
+    "checkInWord": "Check-in",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "seatsLeft": "seats left",
+    "msgFullDay": "Full-day booking",
+    "msgNights": "{n} nights",
+    "msgSeats": "{n} seats",
+    "msgDeparture": "Departure",
+    "routeWord": "Route"
   },
   "admin": {
     "save": "सेव करें",
@@ -411,6 +428,19 @@
     "cxNotReady": "पहले सेटिंग भरें और सेव करें",
     "wa_confirmed": "बुकिंग कन्फ़र्म",
     "wa_reminder": "एक दिन पहले रिमाइंडर",
-    "cxAutoSent": "WhatsApp पर अपने-आप भेजा गया ✓"
+    "cxAutoSent": "WhatsApp पर अपने-आप भेजा गया ✓",
+    "bookingKind": "Booking type",
+    "kindHour": "By time (appointment)",
+    "kindDay": "Full day",
+    "kindNights": "Hotel nights",
+    "kindTrip": "Trip & seats",
+    "capacity": "Seats capacity",
+    "units": "Units (rooms/days)",
+    "routeFrom": "From",
+    "routeTo": "To",
+    "departures": "Departures (HH:MM, comma separated)",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "fullDay": "Full day"
   }
 }

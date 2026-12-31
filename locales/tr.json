@@ -102,7 +102,24 @@
     "mailPayDeposit": "Kaporayı öde",
     "mailReminderTitle": "Yarın: {service}",
     "mailReminderBody": "Merhaba {name}, yarınki randevunu hatırlatırız.\n\n{service}\n{when}\n{place}",
-    "msgDepositPaidOnline": "Kapora online ödendi — randevu"
+    "msgDepositPaidOnline": "Kapora online ödendi — randevu",
+    "bookedWord": "Booked",
+    "fullDay": "Full day",
+    "perNight": "/ night",
+    "nightWord": "night",
+    "nightsUnit": "nights",
+    "dayUnit": "day",
+    "seatsUnit": "seats",
+    "passengersWord": "passengers",
+    "checkInWord": "Check-in",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "seatsLeft": "seats left",
+    "msgFullDay": "Full-day booking",
+    "msgNights": "{n} nights",
+    "msgSeats": "{n} seats",
+    "msgDeparture": "Departure",
+    "routeWord": "Route"
   },
   "admin": {
     "save": "Kaydet",
@@ -411,6 +428,19 @@
     "cxNotReady": "Önce ayarları doldurup kaydet",
     "wa_confirmed": "Randevu onaylandı",
     "wa_reminder": "Bir gün önce hatırlatma",
-    "cxAutoSent": "WhatsApp’tan otomatik gönderildi ✓"
+    "cxAutoSent": "WhatsApp’tan otomatik gönderildi ✓",
+    "bookingKind": "Booking type",
+    "kindHour": "By time (appointment)",
+    "kindDay": "Full day",
+    "kindNights": "Hotel nights",
+    "kindTrip": "Trip & seats",
+    "capacity": "Seats capacity",
+    "units": "Units (rooms/days)",
+    "routeFrom": "From",
+    "routeTo": "To",
+    "departures": "Departures (HH:MM, comma separated)",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "fullDay": "Full day"
   }
 }

@@ -151,6 +151,30 @@ function migrateLegacyDefaultColors(db) {
   return changed;
 }
 
+// One-time, idempotent: give every existing service a booking kind so the
+// per-category models apply to offices already on the volume (demo hotel,
+// chalet 480m, travel trip, transport seat) without touching owner choices.
+const KIND_NAME_MAP = [
+  { kind: 'nights', names: ['غرفة مفردة', 'غرفة مزدوجة', 'جناح عائلي', 'Single room', 'Double room', 'Family suite'], fn: (svc) => ({ units: /جناح|suite/i.test(svc.name) ? 2 : /مزدوجة|double/i.test(svc.name) ? 4 : 5 }) },
+  { kind: 'trip', names: ['مقعد نقل بين المحافظات', 'Intercity seat'], fn: () => ({ capacity: 20, from: 'صنعاء', to: 'عدن', departureTimes: [480, 840] }) },
+  { kind: 'trip', names: ['نقل خاص', 'Private ride'], fn: () => ({ capacity: 1, from: 'صنعاء', to: 'عدن', departureTimes: [480, 840] }) },
+  { kind: 'trip', names: ['رحلة منظمة ليوم', 'Organized day trip'], fn: () => ({ capacity: 20, departureTimes: [540] }) },
+  { kind: 'day', names: ['شاليه ليوم كامل', 'Full-day chalet'], fn: () => ({}) },
+];
+function migrateBookingKinds(db) {
+  if (!db || db.bookingKindsV1) return false;
+  db.bookingKindsV1 = true;
+  let changed = true;
+  for (const svc of db.services || []) {
+    if (svc.bookingKind) continue;
+    const hit = KIND_NAME_MAP.find((m) => m.names.includes(svc.name));
+    if (hit) Object.assign(svc, { bookingKind: hit.kind }, hit.fn(svc));
+    else if (Number(svc.duration) >= 480) svc.bookingKind = 'day';
+    else svc.bookingKind = 'hour';
+  }
+  return changed;
+}
+
 class Store {
   constructor(dir) {
     this.dir = dir;
@@ -167,8 +191,9 @@ class Store {
     this.bookings = readJson(this.bookingsFile) || [];
     this.stats = readJson(this.statsFile) || { visits: {} };
     const migratedArabic = migrateDemoArabic(this.db);
+    const migratedKinds = migrateBookingKinds(this.db);
     const migratedColors = migrateLegacyDefaultColors(this.db);
-    if (!db || migratedArabic || migratedColors) this.save();
+    if (!db || migratedArabic || migratedColors || migratedKinds) this.save();
   }
 
   save() {
@@ -313,4 +338,4 @@ class Store {
   }
 }
 
-module.exports = { Store, defaultSettings, defaultHours, newId, localDate };
+module.exports = { Store, defaultSettings, defaultHours, newId, localDate, migrateBookingKinds };

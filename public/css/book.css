@@ -836,3 +836,9 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px; }
 /* Online deposit */
 .deposit-card.paid { background: #e8f8ee; color: #14532d; border-color: #86d9a5; }
 .pay-confirming { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+
+/* booking kinds: booked slots, day/trip tags, hotel nights */
+.slot.taken{opacity:.55;text-decoration:line-through;cursor:not-allowed;background:var(--surface-2,#eee)}
+.date .booked-tag{font-style:normal;font-size:11px;color:#b91c1c;font-weight:700}
+.date .left-tag{font-style:normal;font-size:11px;color:var(--brand);font-weight:700}
+.nights-box{display:grid;gap:10px;padding:6px 2px}

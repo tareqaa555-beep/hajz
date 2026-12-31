@@ -102,7 +102,24 @@
     "mailPayDeposit": "Bayar DP",
     "mailReminderTitle": "Besok: {service}",
     "mailReminderBody": "Hai {name}, pengingat booking-mu besok.\n\n{service}\n{when}\n{place}",
-    "msgDepositPaidOnline": "DP dibayar online — booking"
+    "msgDepositPaidOnline": "DP dibayar online — booking",
+    "bookedWord": "Booked",
+    "fullDay": "Full day",
+    "perNight": "/ night",
+    "nightWord": "night",
+    "nightsUnit": "nights",
+    "dayUnit": "day",
+    "seatsUnit": "seats",
+    "passengersWord": "passengers",
+    "checkInWord": "Check-in",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "seatsLeft": "seats left",
+    "msgFullDay": "Full-day booking",
+    "msgNights": "{n} nights",
+    "msgSeats": "{n} seats",
+    "msgDeparture": "Departure",
+    "routeWord": "Route"
   },
   "admin": {
     "save": "Simpan",
@@ -411,6 +428,19 @@
     "cxNotReady": "Isi dan simpan pengaturannya dulu",
     "wa_confirmed": "Booking dikonfirmasi",
     "wa_reminder": "Pengingat sehari sebelumnya",
-    "cxAutoSent": "Terkirim otomatis lewat WhatsApp ✓"
+    "cxAutoSent": "Terkirim otomatis lewat WhatsApp ✓",
+    "bookingKind": "Booking type",
+    "kindHour": "By time (appointment)",
+    "kindDay": "Full day",
+    "kindNights": "Hotel nights",
+    "kindTrip": "Trip & seats",
+    "capacity": "Seats capacity",
+    "units": "Units (rooms/days)",
+    "routeFrom": "From",
+    "routeTo": "To",
+    "departures": "Departures (HH:MM, comma separated)",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "fullDay": "Full day"
   }
 }

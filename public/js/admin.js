@@ -386,6 +386,10 @@
           <label class="field"><span>${esc(T('date'))}</span><input name="date" type="date" value="${esc(date || today())}" required></label>
           <label class="field"><span>${esc(T('time'))}</span><select name="start"></select></label>
         </div>
+        <div class="grid2" id="nb-kind-row" hidden>
+          <label class="field" id="nb-end-wrap" hidden><span>${esc(T('checkOutWord'))}</span><input name="endDate" type="date"></label>
+          <label class="field" id="nb-qty-wrap" hidden><span>${esc(T('qtyWord'))}</span><input name="qty" type="number" min="1" value="1"></label>
+        </div>
         <div class="grid2">
           <label class="field"><span>${esc(T('customer'))} *</span><input name="name" maxlength="80" required></label>
           <label class="field"><span>${esc(T('phone'))}</span><input name="phone" type="tel" maxlength="30"></label>
@@ -395,9 +399,22 @@
       </form>`);
     const f = $('#nb', box);
     const refresh = async () => {
-      const opts = staffOptions(f.serviceId.value, f.staffId.value || staffId);
+      const svc = svcs.find((x) => x.id === f.serviceId.value);
+      const kind = (svc && svc.bookingKind) || 'hour';
+      const opts = kind === 'hour' ? staffOptions(f.serviceId.value, f.staffId.value || staffId) : '';
       $('#nb-staff-wrap', box).hidden = !opts;
       f.staffId.innerHTML = opts;
+      const row = $('#nb-kind-row', box);
+      row.hidden = kind === 'hour' || kind === 'day';
+      $('#nb-end-wrap', box).hidden = kind !== 'nights';
+      $('#nb-qty-wrap', box).hidden = kind !== 'trip';
+      if (kind === 'nights' && f.endDate) f.endDate.value = addDays(f.date.value, 1);
+      if (kind === 'day' || kind === 'nights') { f.start.innerHTML = `<option value="0">${esc(kind === 'day' ? T('fullDay') : T('kindNights'))}</option>`; return; }
+      if (kind === 'trip') {
+        const deps = (svc.departureTimes && svc.departureTimes.length ? svc.departureTimes : [480, 840]);
+        f.start.innerHTML = deps.map((m) => `<option value="${m}">${esc(timeLabel(m))}</option>`).join('');
+        return;
+      }
       await fillTimes(f.start, { serviceId: f.serviceId.value, staffId: f.staffId.value, date: f.date.value, keep: start });
     };
     f.serviceId.addEventListener('change', refresh);
@@ -410,6 +427,8 @@
       try {
         await api('POST', '/api/admin/bookings', {
           serviceId: f.serviceId.value, staffId: f.staffId.value, date: f.date.value, start: Number(f.start.value),
+          checkIn: f.date.value, checkOut: f.endDate && !$('#nb-end-wrap', box).hidden ? f.endDate.value : undefined,
+          qty: f.qty && !$('#nb-qty-wrap', box).hidden ? Number(f.qty.value) : undefined,
           customer: { name: f.name.value, phone: f.phone.value, notes: f.notes.value },
         });
         closeModal();
@@ -748,7 +767,7 @@
 
   function serviceModal(x) {
     const isNew = !x;
-    x = x || { name: '', description: '', emoji: '✨', duration: 30, buffer: 0, price: '', active: true, staffIds: [] };
+    x = x || { name: '', description: '', emoji: '✨', duration: 30, buffer: 0, price: '', active: true, staffIds: [], bookingKind: 'hour', capacity: 20, units: 1, from: '', to: '', departureTimes: [] };
     const box = openModal(`
       <h3>${esc(isNew ? T('addService') : T('editService'))}</h3>
       <form id="sf">
@@ -761,6 +780,16 @@
           <label class="field"><span>${esc(T('duration'))}</span><select name="duration">${[...new Set([...DURATIONS, x.duration])].sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === x.duration ? 'selected' : ''}>${dur(m)}</option>`).join('')}</select></label>
           <label class="field"><span>${esc(T('price'))}</span><input name="price" type="number" min="0" step="any" value="${esc(x.price)}"><small>${esc(T('priceHint'))}</small></label>
           <label class="field"><span>${esc(T('buffer'))}</span><select name="buffer">${[...new Set([...BUFFERS, x.buffer])].sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === x.buffer ? 'selected' : ''}>${m ? dur(m) : '—'}</option>`).join('')}</select><small>${esc(T('bufferHint'))}</small></label>
+        </div>
+        <div class="grid3">
+          <label class="field"><span>${esc(T('bookingKind'))}</span><select name="bookingKind">${[['hour','kindHour'],['day','kindDay'],['nights','kindNights'],['trip','kindTrip']].map(([v,k])=>`<option value="${v}" ${(x.bookingKind||'hour')===v?'selected':''}>${esc(T(k))}</option>`).join('')}</select></label>
+          <label class="field"><span>${esc(T('capacity'))}</span><input name="capacity" type="number" min="1" max="500" value="${esc(x.capacity || 20)}"></label>
+          <label class="field"><span>${esc(T('units'))}</span><input name="units" type="number" min="1" max="100" value="${esc(x.units || 1)}"></label>
+        </div>
+        <div class="grid3">
+          <label class="field"><span>${esc(T('routeFrom'))}</span><input name="from" maxlength="60" value="${esc(x.from || '')}"></label>
+          <label class="field"><span>${esc(T('routeTo'))}</span><input name="to" maxlength="60" value="${esc(x.to || '')}"></label>
+          <label class="field"><span>${esc(T('departures'))}</span><input name="departures" maxlength="120" value="${esc((x.departureTimes||[]).map((m)=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')).join(', '))}"></label>
         </div>
         ${state.data.staff.length ? `<div class="field"><span>${esc(T('whoCanDo'))}</span><div class="checks">${state.data.staff.map((m) => `<label><input type="checkbox" name="staff" value="${m.id}" ${x.staffIds.includes(m.id) ? 'checked' : ''} hidden>${esc(m.name)}</label>`).join('')}</div><small>${esc(T('whoCanDoHint'))}</small></div>` : ''}
         ${sw('active', x.active !== false, esc(T('active')))}
@@ -776,6 +805,8 @@
       const body = {
         name: f.name.value, emoji: f.emoji.value, description: f.description.value, duration: Number(f.duration.value),
         price: f.price.value, buffer: Number(f.buffer.value), active: f.active.checked,
+        bookingKind: f.bookingKind.value, capacity: Number(f.capacity.value), units: Number(f.units.value),
+        from: f.from.value, to: f.to.value, departureTimes: f.departures.value,
         staffIds: $$('input[name=staff]:checked', f).map((c) => c.value),
       };
       try {

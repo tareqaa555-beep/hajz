@@ -102,7 +102,24 @@
     "mailPayDeposit": "Pagar o sinal",
     "mailReminderTitle": "Amanhã: {service}",
     "mailReminderBody": "Oi, {name}, lembrete do seu agendamento amanhã.\n\n{service}\n{when}\n{place}",
-    "msgDepositPaidOnline": "Sinal pago online — agendamento"
+    "msgDepositPaidOnline": "Sinal pago online — agendamento",
+    "bookedWord": "Booked",
+    "fullDay": "Full day",
+    "perNight": "/ night",
+    "nightWord": "night",
+    "nightsUnit": "nights",
+    "dayUnit": "day",
+    "seatsUnit": "seats",
+    "passengersWord": "passengers",
+    "checkInWord": "Check-in",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "seatsLeft": "seats left",
+    "msgFullDay": "Full-day booking",
+    "msgNights": "{n} nights",
+    "msgSeats": "{n} seats",
+    "msgDeparture": "Departure",
+    "routeWord": "Route"
   },
   "admin": {
     "save": "Salvar",
@@ -411,6 +428,19 @@
     "cxNotReady": "Preencha e salve as configurações primeiro",
     "wa_confirmed": "Agendamento confirmado",
     "wa_reminder": "Lembrete na véspera",
-    "cxAutoSent": "Enviado automaticamente no WhatsApp ✓"
+    "cxAutoSent": "Enviado automaticamente no WhatsApp ✓",
+    "bookingKind": "Booking type",
+    "kindHour": "By time (appointment)",
+    "kindDay": "Full day",
+    "kindNights": "Hotel nights",
+    "kindTrip": "Trip & seats",
+    "capacity": "Seats capacity",
+    "units": "Units (rooms/days)",
+    "routeFrom": "From",
+    "routeTo": "To",
+    "departures": "Departures (HH:MM, comma separated)",
+    "checkOutWord": "Check-out",
+    "qtyWord": "How many?",
+    "fullDay": "Full day"
   }
 }

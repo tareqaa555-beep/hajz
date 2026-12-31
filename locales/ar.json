@@ -102,7 +102,24 @@
     "mailPayDeposit": "ادفع العربون",
     "mailReminderTitle": "غدوة: {service}",
     "mailReminderBody": "أهلًا يا {name}، بنذكرك بحجزك غدوة.\n\n{service}\n{when}\n{place}",
-    "msgDepositPaidOnline": "عربون اندفع أونلاين — حجز"
+    "msgDepositPaidOnline": "عربون اندفع أونلاين — حجز",
+    "bookedWord": "محجوز",
+    "fullDay": "يوم كامل",
+    "perNight": "/ ليلة",
+    "nightWord": "ليلة",
+    "nightsUnit": "ليالٍ",
+    "dayUnit": "يوم",
+    "seatsUnit": "مقعد",
+    "passengersWord": "راكب",
+    "checkInWord": "تاريخ الوصول",
+    "checkOutWord": "تاريخ المغادرة",
+    "qtyWord": "العدد؟",
+    "seatsLeft": "مقعد متبقي",
+    "msgFullDay": "حجز يوم كامل",
+    "msgNights": "{n} ليالٍ",
+    "msgSeats": "{n} مقعد",
+    "msgDeparture": "الانطلاق",
+    "routeWord": "المسار"
   },
   "admin": {
     "save": "حفظ",
@@ -411,6 +428,19 @@
     "cxNotReady": "املأ الإعدادات واحفظها أولًا",
     "wa_confirmed": "تأكيد الحجز",
     "wa_reminder": "تذكير قبلها بيوم",
-    "cxAutoSent": "أُرسل تلقائيًا على واتساب ✓"
+    "cxAutoSent": "أُرسل تلقائيًا على واتساب ✓",
+    "bookingKind": "نوع الحجز",
+    "kindHour": "بالساعة (موعد)",
+    "kindDay": "يوم كامل",
+    "kindNights": "ليالٍ (فندق)",
+    "kindTrip": "رحلة ومقاعد",
+    "capacity": "سعة المقاعد",
+    "units": "الوحدات (غرف/أيام)",
+    "routeFrom": "من",
+    "routeTo": "إلى",
+    "departures": "أوقات الانطلاق (HH:MM بفواصل)",
+    "checkOutWord": "تاريخ المغادرة",
+    "qtyWord": "العدد؟",
+    "fullDay": "يوم كامل"
   }
 }

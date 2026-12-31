@@ -38,6 +38,7 @@ function timeLabel(minutes, lang) {
 }
 
 function durationLabel(min, t) {
+  if (min >= 1440 && min % 1440 === 0) return `${min / 1440} ${t.dayUnit || 'day'}`;
   const h = Math.floor(min / 60);
   const m = min % 60;
   if (!h) return `${m} ${t.min}`;
@@ -56,38 +57,87 @@ function buildBooking(input, store, { now, admin = false, requireOwnerConfirm = 
   if (!admin && !s.acceptingBookings) return { error: 'closed' };
   const service = store.get('services', input && input.serviceId);
   if (!service || (!admin && service.active === false)) return { error: 'invalid_service' };
-  if (!A.isDate(input.date)) return { error: 'invalid_date' };
-  const start = Number(input.start);
-  if (!Number.isInteger(start) || start < 0 || start >= 24 * 60) return { error: 'invalid_time' };
-
+  const kind = A.kindOf(service);
   const staff = store.db.staff;
   const requested = clean(input.staffId, 20);
-  const slots = A.slotsFor({
-    settings: s,
-    service,
-    staff,
-    bookings: store.bookings,
-    blocks: store.db.blocks,
-    services: store.db.services,
-    date: input.date,
-    now,
-    staffId: requested,
-    ignoreRules: admin,
-    excludeBookingId: input.excludeBookingId || '',
-  });
-  const slot = slots.find((x) => x.start === start);
-  if (!slot) return { error: 'slot_taken' };
-  const staffId = requested || A.pickStaff(slot.staffIds, input.date, store.bookings);
+  const excluded = input.excludeBookingId || '';
+  const periodArgs = (from, to, departure = null) =>
+    A.periodAvailability({ settings: s, bookings: store.bookings, blocks: store.db.blocks, service, from, to, departure, excludeBookingId: excluded });
+  const horizonOk = (date) => {
+    if (!A.isDate(date)) return false;
+    if (admin) return true;
+    const ahead = A.daysBetween(now.date, date);
+    return ahead >= 0 && ahead <= (Number(s.maxDays) || 30);
+  };
+
+  let slot = null;
+  let date = input.date;
+  let start = Number(input.start);
+  let endDate = '';
+  let nights = 0;
+  let qty = 1;
+  let end = null;
+  let duration = Math.max(5, Number(service.duration) || 30);
+  let unitPrice = Number(service.price) || 0;
+
+  if (kind === 'hour') {
+    if (!A.isDate(date)) return { error: 'invalid_date' };
+    if (!Number.isInteger(start) || start < 0 || start >= 24 * 60) return { error: 'invalid_time' };
+    const slots = A.slotsFor({
+      settings: s, service, staff, bookings: store.bookings, blocks: store.db.blocks, services: store.db.services,
+      date, now, staffId: requested, ignoreRules: admin, excludeBookingId: excluded,
+    });
+    slot = slots.find((x) => x.start === start);
+    if (!slot) return { error: 'slot_taken' };
+    end = start + duration;
+  } else if (kind === 'day') {
+    if (!horizonOk(date)) return { error: 'invalid_date' };
+    const per = periodArgs(date, date)[0];
+    if (!per || !per.available) return { error: 'slot_taken' };
+    start = 0;
+    duration = 1440;
+    end = 1440;
+    endDate = A.addDays(date, 1);
+    nights = 1;
+  } else if (kind === 'nights') {
+    const checkIn = input.checkIn || date;
+    const checkOut = input.checkOut || input.endDate || '';
+    if (!horizonOk(checkIn) || !A.isDate(checkOut)) return { error: 'invalid_date' };
+    nights = A.daysBetween(checkIn, checkOut);
+    if (nights < 1 || nights > 30) return { error: 'invalid_date' };
+    const lastNight = A.addDays(checkOut, -1);
+    const per = periodArgs(checkIn, lastNight);
+    if (per.length !== nights || per.some((x) => !x.available)) return { error: 'slot_taken' };
+    date = checkIn;
+    endDate = checkOut;
+    start = 0;
+    duration = nights * 1440;
+    end = duration;
+  } else if (kind === 'trip') {
+    if (!horizonOk(date)) return { error: 'invalid_date' };
+    qty = Math.round(Number(input.qty ?? input.passengers ?? input.seats) || 1);
+    const capacity = A.unitsOf(service);
+    if (qty < 1 || qty > capacity) return { error: 'invalid_qty' };
+    const departures = Array.isArray(service.departureTimes) ? service.departureTimes.map(Number) : [];
+    if (departures.length) {
+      if (!departures.includes(start)) return { error: 'invalid_time' };
+    } else if (!Number.isInteger(start) || start < 0 || start >= 24 * 60) return { error: 'invalid_time' };
+    const per = periodArgs(date, date, start)[0];
+    if (!per || per.remaining < qty) return { error: 'slot_taken' };
+    end = start + duration;
+    endDate = A.addDays(date, 1);
+  }
+
+  const staffId = kind === 'hour' ? requested || A.pickStaff(slot.staffIds, date, store.bookings) : requested && staff.some((m) => m.id === requested) ? requested : '';
   const member = staff.find((m) => m.id === staffId);
 
   const c = input.customer || {};
   const customer = { name: clean(c.name, 80), phone: clean(c.phone, 30), email: clean(c.email, 120).toLowerCase(), notes: clean(c.notes, 500) };
   if (!customer.name) return { error: 'name_required' };
-  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return { error: 'invalid_email' };
+  if (customer.email && !/^\S+@\S+\.\S+$/.test(customer.email)) return { error: 'invalid_email' };
   if (!admin && !customer.phone) return { error: 'phone_required' };
 
-  const duration = Number(service.duration) || 30;
-  const price = Number(service.price) || 0;
+  const price = kind === 'nights' ? round2(unitPrice * nights) : kind === 'trip' ? round2(unitPrice * qty) : unitPrice;
   // Online bookings can require a deposit; they stay pending until the owner marks it received.
   const pct = admin ? 0 : Math.min(100, Math.max(0, Number(s.depositPercent) || 0));
   const deposit = pct && price ? round2((price * pct) / 100) : 0;
@@ -97,13 +147,20 @@ function buildBooking(input, store, { now, admin = false, requireOwnerConfirm = 
       serviceId: service.id,
       serviceName: service.name,
       emoji: service.emoji || '',
+      kind,
       staffId: staffId || '',
       staffName: member ? member.name : '',
-      date: input.date,
+      date,
       start,
-      end: start + duration,
+      end,
       duration,
       buffer: Number(service.buffer) || 0,
+      endDate: endDate || undefined,
+      nights: nights || undefined,
+      qty: kind === 'trip' ? qty : undefined,
+      unitPrice,
+      routeFrom: kind === 'trip' ? String(service.from || '') : '',
+      routeTo: kind === 'trip' ? String(service.to || '') : '',
       price,
       deposit,
       depositPaid: false,
@@ -123,6 +180,42 @@ function canCustomerCancel(b, settings, now) {
 }
 
 // ---------- messages ----------
+/** Human "when" text for any booking kind. */
+function whenLabel(b, lang) {
+  const t = strings(lang);
+  const ar = lang === 'ar';
+  const d = (x) => dateLabel(x, lang);
+  if (b.kind === 'day') return `${d(b.date)} · ${t.fullDay || (ar ? 'يوم كامل' : 'Full day')}`;
+  if (b.kind === 'nights') {
+    const n = b.nights || Math.max(1, A.daysBetween(b.date, b.endDate || A.addDays(b.date, 1)));
+    return `${d(b.date)} ← ${d(b.endDate || A.addDays(b.date, n))} · ${n} ${t.nightsUnit || (ar ? 'ليالٍ' : 'nights')}`;
+  }
+  if (b.kind === 'trip') {
+    const route = b.routeFrom || b.routeTo ? `${b.routeFrom || ''} ← ${b.routeTo || ''} · ` : '';
+    const seats = b.qty ? ` · ${b.qty} ${t.seatsUnit || (ar ? 'مقعد' : 'seats')}` : '';
+    return `${route}${d(b.date)} · ${timeLabel(b.start, lang)}${seats}`;
+  }
+  return `${d(b.date)} · ${timeLabel(b.start, lang)}`;
+}
+
+function kindDetailLine(b, settings) {
+  const t = strings(settings.lang);
+  const ar = settings.lang === 'ar';
+  if (b.kind === 'day') return `📆 ${t.msgFullDay || (ar ? 'حجز يوم كامل' : 'Full-day booking')}`;
+  if (b.kind === 'nights') {
+    const n = b.nights || 1;
+    return `🌙 ${t.msgNights ? t.msgNights.replace('{n}', n) : `${n} ${ar ? 'ليالٍ' : 'nights'}`}`;
+  }
+  if (b.kind === 'trip') {
+    const parts = [];
+    if (b.routeFrom || b.routeTo) parts.push(`🧭 ${b.routeFrom || ''} ← ${b.routeTo || ''}`);
+    parts.push(`${t.msgDeparture || (ar ? 'الانطلاق' : 'Departure')}: ${timeLabel(b.start, settings.lang)}`);
+    if (b.qty) parts.push(`🎟️ ${t.msgSeats ? t.msgSeats.replace('{n}', b.qty) : `${b.qty} ${ar ? 'مقعد' : 'seats'}`}`);
+    return parts.join(' · ');
+  }
+  return '';
+}
+
 function bookingMessage(b, settings, manageUrl) {
   const t = strings(settings.lang);
   const lang = settings.lang;
@@ -130,7 +223,9 @@ function bookingMessage(b, settings, manageUrl) {
   const out = [`📅 *${t.msgNewBooking} #${b.no}*`, `🏪 ${settings.name}`, line];
   out.push(`${b.emoji || '✨'} ${b.serviceName} · ${durationLabel(b.duration, t)}${b.price ? ` — ${formatMoney(b.price, settings.currency)}` : ''}`);
   if (b.staffName) out.push(`👤 ${t.msgWith}: ${b.staffName}`);
-  out.push(`🗓️ ${dateLabel(b.date, lang)} · ${timeLabel(b.start, lang)}`);
+  out.push(`🗓️ ${whenLabel(b, lang)}`);
+  const kd = kindDetailLine(b, settings);
+  if (kd) out.push(kd);
   out.push(line);
   out.push(`🙋 ${t.msgCustomer}: ${b.customer.name}`);
   if (b.customer.phone) out.push(`📞 ${t.msgPhone}: ${b.customer.phone}`);
@@ -149,7 +244,9 @@ function bookingWhatsAppText(b, settings, manageUrl) {
   const out = [`📅 *${head} #${b.no}*`, `🏪 ${settings.name}`, line];
   out.push(`${b.emoji || '✨'} ${b.serviceName} · ${durationLabel(b.duration, t)}${b.price ? ` — ${formatMoney(b.price, settings.currency)}` : ''}`);
   if (b.staffName) out.push(`👤 ${t.msgWith}: ${b.staffName}`);
-  out.push(`🗓️ ${dateLabel(b.date, lang)} · ${timeLabel(b.start, lang)}`);
+  out.push(`🗓️ ${whenLabel(b, lang)}`);
+  const kd = kindDetailLine(b, settings);
+  if (kd) out.push(kd);
   out.push(line);
   out.push(`🙋 ${t.msgCustomer}: ${b.customer.name}`);
   if (b.customer.phone) out.push(`📞 ${t.msgPhone}: ${b.customer.phone}`);
@@ -162,7 +259,7 @@ function bookingWhatsAppText(b, settings, manageUrl) {
 
 function cancelMessage(b, settings) {
   const t = strings(settings.lang);
-  return [`❌ *${t.msgCancelledByCustomer} #${b.no}*`, `${b.emoji || '✨'} ${b.serviceName}${b.staffName ? ` · ${b.staffName}` : ''}`, `🗓️ ${dateLabel(b.date, settings.lang)} · ${timeLabel(b.start, settings.lang)}`, `🙋 ${b.customer.name}`].join('\n');
+  return [`❌ *${t.msgCancelledByCustomer} #${b.no}*`, `${b.emoji || '✨'} ${b.serviceName}${b.staffName ? ` · ${b.staffName}` : ''}`, `🗓️ ${whenLabel(b, settings.lang)}`, `🙋 ${b.customer.name}`].join('\n');
 }
 
 function reminderMessage(b, settings, manageUrl) {
@@ -174,6 +271,7 @@ function reminderMessage(b, settings, manageUrl) {
     .replace('{shop}', settings.name)
     .replace('{date}', dateLabel(b.date, lang))
     .replace('{time}', timeLabel(b.start, lang))
+    .replace(dateLabel(b.date, lang), whenLabel(b, lang))
     .concat(b.staffName ? `\n👤 ${b.staffName}` : '', settings.address ? `\n📍 ${settings.address}` : '', manageUrl ? `\n\n🔗 ${manageUrl}` : '');
 }
 
@@ -239,6 +337,8 @@ module.exports = {
   timeLabel,
   durationLabel,
   buildBooking,
+  whenLabel,
+  kindDetailLine,
   canCustomerCancel,
   bookingMessage,
   bookingWhatsAppText,

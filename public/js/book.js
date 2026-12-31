@@ -52,7 +52,8 @@
   }
 
   // ---------------------------------------------------------------- state
-  const state = { service: null, staffId: '', date: '', start: null, days: [], result: null };
+  const state = { service: null, staffId: '', date: '', start: null, days: [], result: null, endDate: '', qty: 1, periods: [] };
+  const kindOf = () => (state.service && state.service.bookingKind) || 'hour';
   const STEPS = ['service', 'staff', 'time', 'details', 'done'];
   const eligibleStaff = () => {
     if (!state.service || !staff.size) return [];
@@ -93,6 +94,8 @@
     state.staffId = '';
     state.date = '';
     state.start = null;
+    state.endDate = '';
+    state.qty = 1;
     $$('.svc').forEach((b) => b.classList.toggle('sel', b.dataset.service === id));
     const people = eligibleStaff();
     if (people.length === 1) state.staffId = people[0].id;
@@ -124,8 +127,17 @@
   }
 
   // --------------------------------------------------------------- step 3
+  const rangeDates = () => {
+    const out = [];
+    for (let i = 0; i <= (shop.maxDays || 30); i++) out.push(addDays(D.today, i));
+    return out;
+  };
+
   async function renderTime() {
     const el = $('#step-time');
+    const kind = kindOf();
+    if (kind === 'nights') return renderNights(el);
+    if (kind === 'day' || kind === 'trip') return renderPeriodKind(el, kind);
     el.innerHTML = `${header(t.chooseTime)}<div class="dates" id="dates">${'<div class="skeleton" style="width:64px;height:76px;flex:none"></div>'.repeat(6)}</div><div id="slots"></div>`;
     show('time');
     try {
@@ -138,7 +150,7 @@
     $('#dates', el).innerHTML = state.days
       .map((d) => {
         const label = d.date === D.today ? t.today : d.date === addDays(D.today, 1) ? t.tomorrow : fmt(d.date, { weekday: 'short' });
-        return `<button type="button" class="date" data-date="${d.date}" ${d.available ? '' : 'disabled'}><small>${esc(label)}</small><b>${esc(fmt(d.date, { day: 'numeric' }))}</b><i>${esc(fmt(d.date, { month: 'short' }))}</i></button>`;
+        return `<button type="button" class="date" data-date="${d.date}" ${d.available ? '' : 'disabled'}><small>${esc(label)}</small><b>${esc(fmt(d.date, { day: 'numeric' }))}</b><i>${esc(fmt(d.date, { month: 'short' }))}</i>${d.available ? '' : `<em class="booked-tag">${esc(t.bookedWord || 'محجوز')}</em>`}</button>`;
       })
       .join('');
     $('#dates', el).onclick = (e) => {
@@ -149,18 +161,86 @@
     else $('#slots', el).innerHTML = `<p class="empty">${ic('calendar')}<br>${esc(t.noSlots)}</p>`;
   }
 
+  async function renderPeriodKind(el, kind) {
+    el.innerHTML = `${header(t.chooseTime)}<div class="dates" id="dates">${'<div class="skeleton" style="width:64px;height:76px;flex:none"></div>'.repeat(6)}</div><div id="slots"></div>`;
+    show('time');
+    const dates = rangeDates();
+    let periods = [];
+    try {
+      periods = (await api('GET', `/api/periods?service=${encodeURIComponent(state.service.id)}&from=${dates[0]}&to=${dates[dates.length - 1]}`)).periods;
+    } catch { /* none */ }
+    state.periods = periods;
+    const byDate = new Map(periods.map((x) => [x.date, x]));
+    $('#dates', el).innerHTML = dates
+      .map((date) => {
+        const per = byDate.get(date);
+        const label = date === D.today ? t.today : date === addDays(D.today, 1) ? t.tomorrow : fmt(date, { weekday: 'short' });
+        const sub = !per ? '' : kind === 'trip' ? `${per.remaining} ${esc(t.seatsUnit || '')}` : per.available ? '' : esc(t.bookedWord || 'محجوز');
+        return `<button type="button" class="date" data-date="${date}" ${per && per.available ? '' : 'disabled'}><small>${esc(label)}</small><b>${esc(fmt(date, { day: 'numeric' }))}</b><i>${esc(fmt(date, { month: 'short' }))}</i>${sub ? `<em class="${per && per.available ? 'left-tag' : 'booked-tag'}">${sub}</em>` : ''}</button>`;
+      })
+      .join('');
+    $('#dates', el).onclick = (e) => {
+      const b = e.target.closest('[data-date]');
+      if (b && !b.disabled) selectDate(b.dataset.date);
+    };
+    const first = dates.find((d) => (byDate.get(d) || {}).available);
+    if (first) selectDate(state.date && (byDate.get(state.date) || {}).available ? state.date : first);
+    else $('#slots', el).innerHTML = `<p class="empty">${ic('calendar')}<br>${esc(t.noSlots)}</p>`;
+  }
+
+  async function renderNights(el) {
+    el.innerHTML = `${header(t.chooseTime)}
+      <div class="nights-box">
+        <label class="field"><span>${esc(t.checkInWord || 'تاريخ الوصول')}</span><input type="date" id="ci" min="${D.today}" value="${esc(state.date || D.today)}"></label>
+        <label class="field"><span>${esc(t.checkOutWord || 'تاريخ المغادرة')}</span><input type="date" id="co" min="${addDays(D.today, 1)}" value="${esc(state.endDate || addDays(D.today, 2))}"></label>
+        <p class="muted" id="nights-info"></p>
+      </div><div id="slots"></div>`;
+    show('time');
+    const ci = $('#ci', el);
+    const co = $('#co', el);
+    const refresh = async () => {
+      state.date = ci.value;
+      state.endDate = co.value;
+      state.start = null;
+      renderBar('time');
+      const info = $('#nights-info', el);
+      const nightsN = ci.value && co.value ? Math.round((Date.parse(co.value) - Date.parse(ci.value)) / 864e5) : 0;
+      if (!nightsN || nightsN < 1) { info.textContent = t.noSlots; return; }
+      let per = [];
+      try {
+        per = (await api('GET', `/api/periods?service=${encodeURIComponent(state.service.id)}&from=${ci.value}&to=${addDays(co.value, -1)}`)).periods;
+      } catch { /* none */ }
+      const ok = per.length === nightsN && per.every((x) => x.available);
+      const total = money((state.service.price || 0) * nightsN);
+      info.innerHTML = ok
+        ? `<b>${esc(nightsN)} ${esc(t.nightsUnit || '')}</b> · ${esc(total)}`
+        : `${esc(t.noSlots)}`;
+      if (ok) { state.start = 0; renderBar('time'); }
+      else { state.start = null; renderBar('time'); }
+    };
+    ci.onchange = () => { if (co.value <= ci.value) co.value = addDays(ci.value, 1); refresh(); };
+    co.onchange = refresh;
+    refresh();
+  }
+
   async function selectDate(date) {
     state.date = date;
-    state.start = null;
+    state.start = kindOf() === 'day' ? 0 : null;
     renderBar('time');
     $$('#dates .date').forEach((b) => b.classList.toggle('sel', b.dataset.date === date));
     const sel = $(`#dates [data-date="${date}"]`);
     if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     const box = $('#slots');
+    if (kindOf() === 'day') {
+      box.innerHTML = `<p class="empty">${ic('calendar')}<br>${esc(t.fullDay || '')} · ${esc(fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>`;
+      renderBar('time');
+      return;
+    }
+    if (kindOf() === 'trip') return selectTripDate(date, box);
     box.innerHTML = `<div class="slots">${'<div class="skeleton"></div>'.repeat(8)}</div>`;
     let slots = [];
     try {
-      slots = (await api('GET', `/api/slots?service=${encodeURIComponent(state.service.id)}&staff=${encodeURIComponent(state.staffId)}&date=${date}`)).slots;
+      slots = (await api('GET', `/api/slots?service=${encodeURIComponent(state.service.id)}&staff=${encodeURIComponent(state.staffId)}&date=${date}&includeTaken=1`)).slots;
     } catch { /* show none */ }
     if (state.date !== date) return;
     if (!slots.length) {
@@ -173,7 +253,7 @@
       ['evening', 'moon', slots.filter((s) => s.start >= 1020)],
     ].filter((g) => g[2].length);
     box.innerHTML = groups
-      .map(([k, icon, list]) => `<div class="slot-group"><h3>${ic(icon)}${esc(t[k])}</h3><div class="slots">${list.map((s) => `<button type="button" class="slot" data-start="${s.start}">${esc(timeLabel(s.start))}</button>`).join('')}</div></div>`)
+      .map(([k, icon, list]) => `<div class="slot-group"><h3>${ic(icon)}${esc(t[k])}</h3><div class="slots">${list.map((s) => s.taken ? `<button type="button" class="slot taken" disabled>${esc(timeLabel(s.start))} · ${esc(t.bookedWord || 'محجوز')}</button>` : `<button type="button" class="slot" data-start="${s.start}">${esc(timeLabel(s.start))}</button>`).join('')}</div></div>`)
       .join('');
     box.onclick = (e) => {
       const b = e.target.closest('[data-start]');
@@ -185,13 +265,56 @@
     };
   }
 
+  async function selectTripDate(date, box) {
+    const deps = (state.service.departureTimes && state.service.departureTimes.length ? state.service.departureTimes : [480, 840]);
+    box.innerHTML = `<div class="slots">${'<div class="skeleton"></div>'.repeat(4)}</div>`;
+    const rows = [];
+    for (const dep of deps) {
+      let remaining = null;
+      try {
+        const per = (await api('GET', `/api/periods?service=${encodeURIComponent(state.service.id)}&from=${date}&to=${date}&departure=${dep}`)).periods;
+        remaining = per.length ? per[0].remaining : 0;
+      } catch { remaining = 0; }
+      rows.push({ dep, remaining });
+    }
+    if (state.date !== date) return;
+    const route = state.service.from || state.service.to ? `<p class="muted" style="text-align:center">${esc(state.service.from || '')} ← ${esc(state.service.to || '')}</p>` : '';
+    box.innerHTML = `${route}<div class="slot-group"><h3>${ic('moon')}${esc(t.pickTime || t.chooseTime)}</h3><div class="slots">${rows.map((r) => r.remaining > 0 ? `<button type="button" class="slot" data-start="${r.dep}">${esc(timeLabel(r.dep))} · ${r.remaining} ${esc(t.seatsUnit || '')}</button>` : `<button type="button" class="slot taken" disabled>${esc(timeLabel(r.dep))} · ${esc(t.bookedWord || 'محجوز')}</button>`).join('')}</div></div>
+      <label class="field" style="max-width:220px;margin:12px auto 0"><span>${esc(t.qtyWord || 'العدد؟')}</span><select id="qty">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === state.qty ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-start]');
+      if (!b) return;
+      state.start = Number(b.dataset.start);
+      $$('.slot', box).forEach((x) => x.classList.toggle('sel', x === b));
+      if (navigator.vibrate) navigator.vibrate(8);
+      renderBar('time');
+    };
+    const q = $('#qty', box);
+    if (q) q.onchange = () => { state.qty = Number(q.value) || 1; renderBar('time'); };
+    renderBar('time');
+  }
+
+  function whenText() {
+    const kind = kindOf();
+    if (kind === 'day') return `${fmt(state.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${esc(t.fullDay || '')}`;
+    if (kind === 'nights') {
+      const n = state.date && state.endDate ? Math.round((Date.parse(state.endDate) - Date.parse(state.date)) / 864e5) : 0;
+      return `${fmt(state.date, { day: 'numeric', month: 'short' })} ← ${fmt(state.endDate, { day: 'numeric', month: 'short' })} · ${n} ${esc(t.nightsUnit || '')} · ${esc(money((state.service.price || 0) * n))}`;
+    }
+    if (kind === 'trip') {
+      const route = state.service.from || state.service.to ? `${esc(state.service.from || '')} ← ${esc(state.service.to || '')} · ` : '';
+      return `${route}${fmt(state.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${esc(timeLabel(state.start))} · ${state.qty} ${esc(t.seatsUnit || '')}`;
+    }
+    return `${fmt(state.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${esc(timeLabel(state.start))}`;
+  }
+
   function renderBar(step) {
     const bar = $('#bar');
-    const ready = step === 'time' && state.start !== null;
+    const ready = step === 'time' && state.start !== null && state.date;
     bar.hidden = !ready;
     if (!ready) return;
     const who = state.staffId && staff.get(state.staffId) ? ` · ${staff.get(state.staffId).name}` : '';
-    $('#bar-sum').innerHTML = `<b>${esc(state.service.name)}${esc(who)}</b><span>${esc(fmt(state.date, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(timeLabel(state.start))}</span>`;
+    $('#bar-sum').innerHTML = `<b>${esc(state.service.name)}${esc(who)}</b><span>${whenText()}</span>`;
   }
   $('#bar-next').addEventListener('click', () => renderDetails());
 
@@ -200,8 +323,8 @@
     const s = state.service;
     const who = state.staffId && staff.get(state.staffId);
     return `<div class="summary-card">
-      <div class="row"><span class="tile" style="--h:${s.hue}">${esc(s.emoji || s.name.charAt(0))}</span><div><b>${esc(s.name)}</b><span>${esc(dur(s.duration))}${s.price ? ` · ${esc(money(s.price))}` : ''}</span></div></div>
-      <div class="row">${ic('calendar')}<div><span>${esc(t.when)}</span><b>${esc(fmt(state.date, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(timeLabel(state.start))}</b></div></div>
+      <div class="row"><span class="tile" style="--h:${s.hue}">${esc(s.emoji || s.name.charAt(0))}</span><div><b>${esc(s.name)}</b><span>${esc(kindOf() === 'nights' ? `${esc(money(s.price))} ${esc(t.perNight || '')}` : kindOf() === 'day' ? esc(t.fullDay || dur(s.duration)) : dur(s.duration))}${s.price ? ` · ${esc(money(kindOf() === 'trip' ? s.price * state.qty : s.price))}` : ''}</span></div></div>
+      <div class="row">${ic('calendar')}<div><span>${esc(t.when)}</span><b>${whenText()}</b></div></div>
       ${who ? `<div class="row">${ic('user')}<div><span>${esc(t.with)}</span><b>${esc(who.name)}</b></div></div>` : ''}
     </div>`;
   }
@@ -240,6 +363,9 @@
           serviceId: state.service.id,
           staffId: state.staffId,
           date: state.date,
+          checkIn: kindOf() === 'nights' ? state.date : undefined,
+          checkOut: kindOf() === 'nights' ? state.endDate : undefined,
+          qty: kindOf() === 'trip' ? state.qty : undefined,
           start: state.start,
           customer: { name: f.name, phone: f.phone, email: f.email, notes: f.notes },
           telegramInitData: (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || undefined,
@@ -310,6 +436,9 @@
     $('#again', el).addEventListener('click', () => {
       state.result = null;
       state.service = null;
+      state.qty = 1;
+      state.endDate = '';
+      state.start = null;
       $$('.svc').forEach((b) => b.classList.remove('sel'));
       show('service');
     });
