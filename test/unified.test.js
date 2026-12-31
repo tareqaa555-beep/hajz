@@ -407,12 +407,12 @@ test('join requests: public form, validation, central-only list, centered two-to
   assert.ok(home.text.includes('.cat-count{width:100%;text-align:center;'), 'category count centered');
   assert.ok(home.text.includes('.cat-hint{width:100%;text-align:center;'), 'category hint centered');
   assert.ok(home.text.includes('.cat-chev{position:absolute;left:50%;transform:translateX(-50%);'), 'category chevron centered below hint');
-  assert.ok(home.text.includes('.cat-title{font-size:20px;margin:18px 0 10px;color:#2B3946;text-align:center}'), 'categories heading centered');
+  assert.ok(home.text.includes('.cat-title{font-size:20px;margin:18px 0 10px;color:#1F333A;text-align:center}'), 'categories heading centered');
   assert.ok(home.text.includes('.sec-title{text-align:center}'), 'home section headings centered');
-  // Formal slate blue-grey Hajz palette: calm gradient, darkened stops for white text.
-  assert.ok(home.text.includes('--hajz-slate:#3D5266'), 'slate primary color defined');
-  assert.ok(home.text.includes('--hajz-grad:linear-gradient(135deg,#5B7183,#7C8FA3 55%,#3D5266)'), 'slate decorative gradient defined');
-  assert.ok(home.text.includes('--hajz-grad-text:linear-gradient(135deg,#2E3B47,#3D5266 45%,#546A7E)'), 'slate text gradient defined for readable white text');
+  // Formal petrol Hajz palette sampled from the owner swatch: calm gradient, darkened stops for white text.
+  assert.ok(home.text.includes('--hajz-petrol:#0E515A'), 'petrol primary color defined');
+  assert.ok(home.text.includes('--hajz-grad:linear-gradient(135deg,#1B7F89,#0E515A 55%,#07333A)'), 'petrol decorative gradient defined');
+  assert.ok(home.text.includes('--hajz-grad-text:linear-gradient(135deg,#062F35,#0E515A 45%,#136A74)'), 'petrol text gradient defined for readable white text');
   assert.ok(!home.text.includes('#6D28D9') && !home.text.includes('#57142F') && !home.text.includes('--hajz-purple') && !home.text.includes('--hajz-grad:linear-gradient(135deg,#6D28D9'), 'burgundy/purple palette gone from main app (office avatar colors are per-office data, not the main palette)');
   assert.ok(home.text.includes('hajz-footer') && home.text.includes('Creative Media') && home.text.includes('773201030'), 'Creative Media footer at the bottom of the app');
   assert.ok(home.text.includes('class="slide-deco"') && home.text.includes('.slide-deco{'), 'banner watermark decoration present');
@@ -435,9 +435,9 @@ test('join requests: public form, validation, central-only list, centered two-to
   }
   assert.ok(!form.text.includes('value="barber"') && !form.text.includes('value="clinic"'), 'join form shows only new type codes');
   assert.ok(form.text.includes('تُستخدم فقط لمراجعة طلب الإضافة'), 'join privacy notice');
-  assert.ok(form.text.includes('--hajz-grad-text:linear-gradient(135deg,#2E3B47,#3D5266 45%,#546A7E)'), 'join page uses slate text gradient');
+  assert.ok(form.text.includes('--hajz-grad-text:linear-gradient(135deg,#062F35,#0E515A 45%,#136A74)'), 'join page uses petrol text gradient');
   assert.ok(!form.text.includes('#7B1E3B') && !form.text.includes('#6D28D9'), 'join page has no burgundy/purple');
-  assert.ok(form.text.includes('--hajz-slate:#3D5266'), 'join page defines the slate primary color');
+  assert.ok(form.text.includes('--hajz-petrol:#0E515A'), 'join page defines the petrol primary color');
   assert.ok(form.text.includes('.primary{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);'), 'join submit button uses two-tone gradient');
 
   const beforeInvalid = readRequests().length;
