@@ -78,7 +78,7 @@ ${extra}
 <link rel="stylesheet" id="font-css" href="${esc(fontHref(s.font, lang))}">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
-<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-kinds1-install2">
+<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-kinds1-install3">
 <style id="vars">:root{--brand:${color};--brand2:${safeColor2(s.color2)};--font:${fontStack(s.font)}}</style>
 </head>`;
 }
@@ -145,7 +145,7 @@ function powered(s, t) {
     const u = safeUrl(b.url);
     return `<p class="powered">${esc(t.poweredBy)} ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(b.name)}</a>` : esc(b.name)}</p>`;
   }
-  return `<div class="powered hajz-footer"><div class="hajz-footer-brand">Creative Media</div><div class="hajz-footer-sub">كريتيف ميديا — تطوير وتسويق</div><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">773201030</a></div>`;
+  return `<div class="powered hajz-footer"><span class="hajz-footer-brand">Creative Media</span><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">واتساب كريتيف ميديا 773201030</a></div>`;
 }
 
 function renderBookingPage({ settings: s, services, staff, lang, baseUrl, basePath = '', now, demo = false, preview = false, languages = [], preselect = '' }) {
@@ -251,7 +251,7 @@ ${footer({ s, t, lang, team, basePath })}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>window.HAJZ=${inlineJson(clientData)};</script>
-<script src="${basePath}/js/book.js?v=${VERSION}-kinds1-install2" defer></script>
+<script src="${basePath}/js/book.js?v=${VERSION}-kinds1-install3" defer></script>
 <script>(function(){var i=document.getElementById('svc-search');if(!i)return;i.addEventListener('input',function(){var q=i.value.trim().toLowerCase();document.querySelectorAll('#step-service .svc').forEach(function(b){b.hidden=q!==''&&b.textContent.toLowerCase().indexOf(q)===-1;});});})();</script>
 </body>
 </html>`;

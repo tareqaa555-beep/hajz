@@ -175,7 +175,7 @@
           <div class="m-bubble me">✅ ${esc(T('st_confirmed'))}</div>
         </div>
       </aside>
-      <div class="auth-main">${form}<div class="hajz-footer auth-footer"><div class="hajz-footer-brand">Creative Media</div><div class="hajz-footer-sub">كريتيف ميديا — تطوير وتسويق</div><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">773201030</a></div></div>
+      <div class="auth-main">${form}<div class="hajz-footer auth-footer"><span class="hajz-footer-brand">Creative Media</span><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">واتساب كريتيف ميديا 773201030</a></div></div>
     </div>`;
 
   function renderSetup(s) {

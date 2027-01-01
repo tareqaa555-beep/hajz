@@ -328,7 +328,8 @@ test('bot flow: customer menu, office registration pending, supervisor approval,
   // Subscription: price and wallet shown, payment report stays pending until supervisor extends.
   await handle(cbUpdate(OWNER, 'owner_subscription'));
   const subText = lastTextTo(OWNER);
-  assert.ok(subText.includes('5000 ريال'), 'subscription price shown');
+  assert.ok(subText.includes('3000 ريال'), 'subscription price shown');
+  assert.ok(subText.includes('أول 14 يوم مجانًا'), '14-day trial shown');
   assert.ok(subText.includes('773201030'), 'wallet number shown');
   await handle(cbUpdate(OWNER, 'owner_paid'));
   assert.equal(bySlug(entity.slug).subscription.paymentReview, 'pending', 'payment report recorded as pending');

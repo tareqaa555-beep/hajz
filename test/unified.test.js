@@ -163,9 +163,11 @@ test('entity page keeps the current booking design and panel; legacy upload stil
   // petrol defaults on load, and the page carries the Creative Media footer.
   assert.ok(page.text.includes('--brand:#0E515A') && page.text.includes('--brand2:#1B7F89'), 'legacy default colour migrated to petrol on the office page');
   assert.ok(page.text.includes('hajz-footer') && page.text.includes('Creative Media') && page.text.includes('773201030'), 'Creative Media footer on the office page');
+  assert.ok(page.text.includes('واتساب كريتيف ميديا') && !page.text.includes('hajz-footer-sub'), 'office footer is a slim one-line Creative WhatsApp strip');
   assert.ok(!page.text.includes('class="powered">نظام حجز'), 'old open-source powered line gone from the office page');
   const bookCss = await call('GET', '/e/salon-abood/css/book.css');
   assert.ok(bookCss.text.includes('--bg: #F3F7F7'), 'office page uses the main app light petrol-tinted background');
+  assert.ok(bookCss.text.includes('body:has(.install-bar:not([hidden]))'), 'office page trims bottom whitespace when no fixed bar is visible');
   assert.ok(!bookCss.text.includes('#0f1012') && !bookCss.text.includes('#18191c'), 'office page no longer goes black in phone dark mode');
   // Web dashboard login identity unified with the petrol app: petrol brand
   // default, no purple side panel, no black dark mode, Creative Media footer
@@ -445,6 +447,7 @@ test('join requests: public form, validation, central-only list, centered two-to
   assert.ok(home.text.includes('--hajz-grad-text:linear-gradient(135deg,#062F35,#0E515A 45%,#136A74)'), 'petrol text gradient defined for readable white text');
   assert.ok(!home.text.includes('#6D28D9') && !home.text.includes('#57142F') && !home.text.includes('--hajz-purple') && !home.text.includes('--hajz-grad:linear-gradient(135deg,#6D28D9'), 'burgundy/purple palette gone from main app (office avatar colors are per-office data, not the main palette)');
   assert.ok(home.text.includes('hajz-footer') && home.text.includes('Creative Media') && home.text.includes('773201030'), 'Creative Media footer at the bottom of the app');
+  assert.ok(home.text.includes('واتساب كريتيف ميديا') && !home.text.includes('hajz-footer-sub'), 'home footer is a slim one-line strip');
   assert.ok(home.text.includes('class="slide-deco"') && home.text.includes('.slide-deco{'), 'banner watermark decoration present');
   assert.ok(home.text.includes('min-height:39px'), 'slider subtitle reserves two-line height');
   assert.ok(!home.text.includes('white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%'), 'old single-line ellipsis subtitle removed');

@@ -42,9 +42,12 @@ body {
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  padding-bottom: 104px;
+  padding-bottom: 20px;
   -webkit-tap-highlight-color: transparent;
 }
+/* Extra clearance only while a fixed bottom bar is actually visible. */
+body:has(.bar:not([hidden])) { padding-bottom: 104px; }
+body:has(.install-bar:not([hidden])) { padding-bottom: 196px; }
 button, input, textarea, select { font: inherit; color: inherit; }
 a { color: inherit; }
 .i { width: 1.2em; height: 1.2em; flex: none; vertical-align: -.22em; }
@@ -306,17 +309,16 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px; }
 .card.feat .add { bottom: auto; top: calc(10px + 8px); inset-inline-end: 18px; }
 
 /* --------------------------------------------------------------- footer */
-.footer { max-width: 760px; margin: 36px auto 0; padding: 0 16px 24px; text-align: center; color: var(--muted); }
+.footer { max-width: 760px; margin: 18px auto 0; padding: 0 16px 10px; text-align: center; color: var(--muted); }
 .about-card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); color: var(--text); text-align: start; }
 .about-card p { margin: 0 0 8px; }
 .about-card p:last-child { margin: 0; }
 .about-card .addr { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
 .about-card .addr .i { color: var(--brand-text); }
-.powered { font-size: 12.5px; margin-top: 18px; }
-.hajz-footer { border-radius: 22px; padding: 22px 18px; text-align: center; color: #fff; background: linear-gradient(135deg, #062F35, #0E515A 45%, #136A74); box-shadow: 0 12px 28px rgba(14,81,90,.28); }
-.hajz-footer-brand { font-size: 20px; font-weight: 800; letter-spacing: .02em; }
-.hajz-footer-sub { font-size: 13px; opacity: .85; margin-top: 2px; }
-.hajz-footer-phone { display: inline-block; margin-top: 10px; background: rgba(255,255,255,.16); border: 1.5px solid rgba(255,255,255,.45); color: #fff; font-weight: 800; text-decoration: none; border-radius: 999px; padding: 8px 20px; min-height: 44px; line-height: 28px; }
+.powered { font-size: 12.5px; margin-top: 10px; }
+.hajz-footer { margin-top: 10px; border-radius: 14px; padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #062F35, #0E515A 45%, #136A74); font-size: 13px; }
+.hajz-footer-brand { font-size: 13.5px; font-weight: 800; letter-spacing: .02em; }
+.hajz-footer-phone { display: inline-flex; align-items: center; background: rgba(255,255,255,.16); border: 1.5px solid rgba(255,255,255,.45); color: #fff; font-weight: 800; text-decoration: none; border-radius: 999px; padding: 4px 10px; font-size: 13px; line-height: 1.5; }
 .powered a.hajz-footer-phone { color: #fff; }
 .hajz-footer-phone:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .announce { max-width: 728px; margin: 14px auto 0; padding: 10px 16px; border-radius: 999px; background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; text-align: center; font-weight: 700; font-size: 14px; box-shadow: var(--shadow); }

@@ -8,7 +8,7 @@
 :root{--petrol:#0E515A;--petrol2:#1B7F89;--navy:#08122B;--gold:#C9A227;--bg:#EAF4F4;--card:#fff;--ink:#14272B;--muted:#5B7378;--line:#CFE0E0;--ok:#177245;--warn-bg:#FFF4D6;--warn-line:#E4C65B;--danger:#B3261E}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#DCEEEE,#F4FAFA);color:var(--ink);line-height:1.65}
-.wrap{max-width:460px;margin:0 auto;padding:14px 14px 28px}
+.wrap{max-width:460px;margin:0 auto;padding:14px 14px 16px}
 .brand{display:flex;align-items:center;gap:10px;background:var(--petrol);color:#fff;border-radius:18px;padding:12px 16px}
 .logo{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--petrol2),var(--gold));display:grid;place-items:center;font-size:22px;font-weight:800;flex:0 0 auto}
 .brand h1{font-size:20px;margin:0;line-height:1.2}
@@ -79,7 +79,7 @@ input[type=text]:focus,input[type=tel]:focus{border-color:var(--petrol);outline:
 .dates .d.start{background:#E6F4EA;border:1px solid #9ED3AE}
 .dates .d.end{background:#F2F8F8;border:1px solid var(--line)}
 .dates b{display:block;font-size:16px;color:var(--petrol);margin-top:2px}
-footer{text-align:center;color:var(--muted);font-size:13px;margin-top:18px}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:12px}footer a{color:var(--petrol);font-weight:800;text-decoration:none}
 footer b{color:var(--navy)}
 .restart{background:none;border:0;color:var(--petrol2);font-size:14px;cursor:pointer;font-family:inherit;text-decoration:underline;padding:6px}
 @media (prefers-reduced-motion:no-preference){.screen{animation:fade .18s ease-out}@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
@@ -204,7 +204,7 @@ footer b{color:var(--navy)}
   </section>
 
   <p class="center"><button class="restart" id="restartBtn" type="button" hidden>↺ البدء من جديد</button></p>
-  <footer>تطبيق «حجز» من فريق <b>Creative Media</b> لعيادة مجمع الدكتور عبدالسلام عواس لطب الأسنان — للاستفسار: 773201030 (واتساب) · <span dir="ltr">@Hajzye_bot</span> (تلغرام)</footer>
+  <footer>تطبيق «حجز» من فريق <b>Creative Media</b> لعيادة مجمع الدكتور عبدالسلام عواس لطب الأسنان — للاستفسار: <a href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">واتساب كريتيف ميديا 773201030</a> · <span dir="ltr">@Hajzye_bot</span> (تلغرام)</footer>
 </div>
 <script>
 (function(){

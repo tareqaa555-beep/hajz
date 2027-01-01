@@ -338,7 +338,7 @@ function createUnifiedApp(o = {}) {
   }
   function startTrial(entity) {
     const nowIso = new Date(subNowMs()).toISOString();
-    entity.subscription = { state: 'trial', startedAt: nowIso, trialEndsAt: addDaysIso(nowIso, 30), paymentReview: '' };
+    entity.subscription = { state: 'trial', startedAt: nowIso, trialEndsAt: addDaysIso(nowIso, 14), paymentReview: '' };
   }
   function extendSubscription30(entity) {
     const v = subscriptionView(entity);
@@ -588,7 +588,7 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style>
 *{box-sizing:border-box}:root{--hajz-petrol:#0E515A;--hajz-grad:linear-gradient(135deg,#1B7F89,#0E515A 55%,#07333A);--hajz-grad-text:linear-gradient(135deg,#062F35,#0E515A 45%,#136A74)}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#F3F7F7;color:#1D2F35}
-.wrap{max-width:860px;margin:0 auto;padding:12px 16px calc(132px + env(safe-area-inset-bottom))}
+.wrap{max-width:860px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-inset-bottom))}
 .topbar{position:sticky;top:0;z-index:50;height:60px;display:flex;align-items:center;gap:8px;padding:0 10px;margin:0 -4px 8px;border-radius:18px;background:rgba(244,246,248,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px rgba(14,81,90,.07);transition:box-shadow .2s ease}.topbar.scrolled{box-shadow:0 10px 26px rgba(14,81,90,.14)}.brand{display:flex;align-items:center;gap:8px;flex:0 0 auto}.brand-logo{width:38px;height:38px;border-radius:12px;display:block}.brand-name{font-size:20px;font-weight:800;line-height:1.1;white-space:nowrap;background:var(--hajz-grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}.header-search{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0}.header-search .search-icon{inset-inline-start:12px;width:19px;height:19px}.header-search input{width:100%;font:inherit;font-size:16px;min-height:44px;padding:9px 12px;border:1.5px solid #D7E3E5;border-radius:999px;background:#fff;color:#1D2F35;padding-inline-start:38px;padding-inline-end:100px;box-shadow:0 4px 14px rgba(14,81,90,.05)}@media (prefers-reduced-motion: reduce){.topbar{transition:none!important}}
 .controls{margin:6px 0 0;padding:2px 0 4px;border-radius:16px;background:rgba(255,255,255,.72);border:1.5px solid #DFEAEB}
 .search{position:relative;display:flex;align-items:center}.search-icon{position:absolute;inset-inline-start:16px;width:21px;height:21px;color:#52727B;pointer-events:none}.search input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid #D7E3E5;border-radius:999px;background:#fff;min-height:54px;padding-inline-start:46px;padding-inline-end:48px;box-shadow:0 4px 14px rgba(14,81,90,.05)}.clear-search{position:absolute;inset-inline-end:48px;width:44px;height:44px;border-radius:999px;border:0;background:#E9F3F4;color:#0E515A;font-size:16px;font-weight:800;cursor:pointer;display:grid;place-items:center}.clear-search[hidden]{display:none}
@@ -646,7 +646,7 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 .join-cta h2{margin:0 0 8px;font-size:20px;color:#1F333A}
 .join-cta p{margin:0 auto 16px;color:#607487;line-height:1.8;max-width:520px}
 .join-btn{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 26px;min-height:48px;text-decoration:none;box-shadow:0 8px 18px rgba(14,81,90,.25)}
-footer{text-align:center;color:#84A3A8;font-size:13px;margin-top:36px}footer a{color:#0E515A}.hajz-footer{margin-top:30px;border-radius:22px;padding:22px 18px;text-align:center;color:#fff;background:var(--hajz-grad-text);box-shadow:0 12px 28px rgba(14,81,90,.28)}.hajz-footer-brand{font-size:20px;font-weight:800;letter-spacing:.02em}.hajz-footer-sub{font-size:13px;opacity:.85;margin-top:2px}.hajz-footer-phone{display:inline-block;margin-top:10px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.45);color:#fff;font-weight:800;text-decoration:none;border-radius:999px;padding:8px 20px;min-height:44px;line-height:28px}.hajz-footer-phone:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+footer{text-align:center;color:#84A3A8;font-size:13px;margin-top:16px}footer a{color:#0E515A}.hajz-footer{margin-top:12px;border-radius:14px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:center;color:#fff;background:var(--hajz-grad-text);font-size:13px}.hajz-footer-brand{font-size:13.5px;font-weight:800;letter-spacing:.02em}.hajz-footer-phone{display:inline-flex;align-items:center;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.45);color:#fff;font-weight:800;text-decoration:none;border-radius:999px;padding:4px 10px;font-size:13px;line-height:1.5}.hajz-footer-phone:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .install-bar{position:fixed;inset-inline:12px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:65;max-width:560px;margin-inline:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1.5px solid #DFEAEB;border-radius:22px;box-shadow:0 16px 36px rgba(14,81,90,.22);padding:12px 14px}
 .install-bar[hidden]{display:none}
 .install-txt{flex:1 1 180px;min-width:0;display:grid;gap:1px;text-align:start}
@@ -764,7 +764,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 <p class="share-status" id="share-status" role="status"></p>
 </div>
 </div>
-<footer class="hajz-footer"><div class="hajz-footer-brand">Creative Media</div><div class="hajz-footer-sub">كريتيف ميديا — تطوير وتسويق</div><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">773201030</a></footer>
+<footer class="hajz-footer"><span class="hajz-footer-brand">Creative Media</span><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">واتساب كريتيف ميديا 773201030</a></footer>
 </div>
 <div class="install-bar" id="install-bar" hidden role="region" aria-label="حمّل تطبيق حجز">
 <div class="install-txt"><b>حمّل تطبيق حجز على جوالك</b><span>ثبّته من المتصفح مباشرة — بدون متجر، وافتحه كأي تطبيق.</span></div>
@@ -2043,7 +2043,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       [tg.callbackButton('أرسلت التحويل، أبلغ المشرف', 'owner_paid')],
       [tg.callbackButton('مكتبي', 'owner_panel')],
     ];
-    return botReply(update, `اشتراك مكتبك في حجز\nالحالة: ${subscriptionText(entity)}\nأول شهر مجانًا بعد الاعتماد.\nبعدها الاشتراك 5000 ريال شهريًا.\nالتحويل عبر المحافظ برقم: 773201030\nبعد التحويل اضغط الزر تحت وبيوصل بلاغك للمشرف للمراجعة اليدوية. ما يتفعل شي تلقائيا.`, { replyMarkup: tg.inlineKeyboard(rows) });
+    return botReply(update, `اشتراك مكتبك في حجز\nالحالة: ${subscriptionText(entity)}\nأول 14 يوم مجانًا بعد الاعتماد.\nبعدها الاشتراك 3000 ريال شهريًا.\nالتحويل عبر المحافظ برقم: 773201030\nبعد التحويل اضغط الزر تحت وبيوصل بلاغك للمشرف للمراجعة اليدوية. ما يتفعل شي تلقائيا.`, { replyMarkup: tg.inlineKeyboard(rows) });
   }
   async function handleOwnerCallback(update, data) {
     const user = updateUser(update);

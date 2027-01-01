@@ -252,7 +252,7 @@
       });
       const extendBtn = row.querySelector('[data-act="extend"]');
       if (extendBtn) extendBtn.addEventListener('click', async () => {
-        if (!confirm('تفعيل 30 يوم لهذا المكتب بعد مراجعة تحويل 5000 ريال يدويا؟')) return;
+        if (!confirm('تفعيل 30 يوم لهذا المكتب بعد مراجعة تحويل 3000 ريال يدويا؟')) return;
         try {
           await api('PUT', `/api/central/entities/${encodeURIComponent(id)}`, { subscriptionAction: 'extend30' });
           renderPanel();
