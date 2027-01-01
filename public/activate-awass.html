@@ -96,6 +96,10 @@ footer b{color:var(--navy)}
 .intro{margin:0 0 14px;border:1.5px solid var(--line);border-radius:18px;background:#F7FBFB;padding:12px 14px;text-align:center}
 .intro b{color:var(--petrol)}
 .intro p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.7}
+
+.live-preview{border:1.5px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;margin-top:10px}
+.live-frame{width:100%;height:620px;border:0;display:block;background:#fff}
+@media (max-width:480px){.live-frame{height:560px}}
 </style>
 </head>
 <body>
@@ -125,29 +129,14 @@ footer b{color:var(--navy)}
     <p class="sub">صفحتك في «حجز» جاهزة هنا: شوفها وجرّبها، وفعّلها بزر واحد إذا عجبتك — بدون تسجيل وبدون تعبئة نموذج.</p>
 
     <div class="appmock" id="clinicInterface" aria-label="واجهة تطبيق العيادة في حجز">
-      <div class="appmock-head"><b>حجز</b><span>قبل التفعيل</span></div>
-      <div class="clinic-head">
-        <span class="clinic-ava" aria-hidden="true">✚</span>
-        <div>
-          <h3>مجمع الدكتور عبدالسلام عواس لطب الاسنان</h3>
-          <p>صنعاء — شارع تعز جوار فندق هيلتون مدرسة النبأ<br>تقدر تعدّل خدماتك وأوقاتك وبياناتك بعد التفعيل من لوحتك</p>
-        </div>
+      <div class="appmock-head"><b>حجز</b><span>معاينة حية</span></div>
+      <span class="status-pill status-live" id="visibilityPill">معاينة حية — هذي صفحتك الحقيقية في حجز الآن</span>
+      <p class="app-label">معاينة حية من رابط عيادتك</p>
+      <div class="live-preview">
+        <iframe class="live-frame" src="/e/awass-dental" title="معاينة حية لصفحة مجمع الدكتور عبدالسلام عواس لطب الأسنان في حجز" loading="lazy"></iframe>
       </div>
-      <span class="status-pill status-hidden" id="visibilityPill">بانتظار تفعيلك — تظهر للزبائن بعد التفعيل</span>
-      <p class="app-label">اختر الخدمة</p>
-      <div class="svc"><span>كشف وفحص أول<small>تقدر تغيّر الخدمات والأوقات بعد التفعيل، مو لازم الآن</small></span><span class="price">مقترح</span></div>
-      <div class="svc"><span>تنظيف وتلميع<small>خدمة مقترحة — تقدر تؤكدها أو تغيّرها بعد التفعيل</small></span><span class="price">مقترح</span></div>
-      <p class="app-label">اختر الوقت</p>
-      <div class="slots" aria-label="أوقات العيادة">
-        <span class="slot">10:00 صباحًا</span>
-        <span class="slot taken" aria-label="محجوز">11:00 — محجوز</span>
-        <span class="slot">12:00 ظهرًا</span>
-        <span class="slot">4:00 عصرًا</span>
-        <span class="slot taken" aria-label="محجوز">5:00 — محجوز</span>
-        <span class="slot">6:00 مساءً</span>
-      </div>
-      <button class="btn btn-secondary" type="button" disabled>احجز موعدك — تتفعّل بعد تفعيل الصفحة</button>
-      <div class="note">💡 <b>هذي واجهة صفحتك كما بيشوفها الزبون.</b> ما عليك تسوي شيء الآن — عجبك الشكل؟ فعّلها بزر واحد، وأي تعديل تريده تسويه بعدين على مهلك من لوحتك.</div>
+      <a class="btn btn-secondary" href="https://hajz-production.up.railway.app/e/awass-dental" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;margin-top:10px">افتح المعاينة الحية في صفحة جديدة ↗</a>
+      <div class="note">💡 <b>هذي صفحتك الحقيقية كما بيشوفها الزبون ذلحين.</b> جرّبها من هنا أو افتحها في صفحة جديدة، وإذا عجبتك فعّلها بزر واحد — وأي تعديل تريده تسويه بعدين على مهلك من لوحتك.</div>
       <button class="btn btn-primary" id="activateBtn" type="button">عجبتني — فعّل صفحتي مجانًا ←</button>
       <p class="hint center">بعد التفعيل فقط تبدأ تجربتك المجانية لمدة 14 يومًا، وتظهر صفحتك للزبائن.</p>
       <div class="offer" aria-label="تحميل التطبيق والسعر والخدمات">

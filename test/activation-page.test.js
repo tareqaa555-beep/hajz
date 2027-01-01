@@ -55,6 +55,10 @@ test('activation page serves on its own shareable Hajz link, clean for the clini
   assert.ok(page.text.includes('حجز — تفعيل صفحة مجمع الدكتور عبدالسلام عواس لطب الأسنان'), 'clean activation title');
   assert.ok(page.text.includes('https://hajz-production.up.railway.app/e/awass-dental'), 'clinic page download link inside');
   assert.ok(page.text.includes('https://t.me/Hajzye_bot'), 'Telegram bot link inside');
+  assert.ok(page.text.includes('معاينة حية'), 'live preview label inside');
+  assert.ok(page.text.includes('<iframe class="live-frame" src="/e/awass-dental"'), 'live preview iframe of the real clinic page inside');
+  assert.ok(!page.text.includes('كشف وفحص أول'), 'no static mock preview service');
+  assert.ok(!page.text.includes('بانتظار تفعيلك — تظهر للزبائن بعد التفعيل'), 'no static waiting pill');
   for (const phrase of ['لمراجعة طارق', 'تجريبي', 'محاكاة', 'نموذج فعلي', 'أول عميل', 'مسودة مخفية', 'منظور المشرف', 'clinic-tajribi']) {
     assert.ok(!page.text.includes(phrase), `no internal phrase: ${phrase}`);
   }
