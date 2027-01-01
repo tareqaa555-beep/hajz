@@ -452,8 +452,14 @@
   const installAppBtn = $('#install-app');
   const installCloseBtn = $('#install-close');
   const installHintEl = $('#install-hint');
-  const INSTALL_DISMISSED_KEY = 'hajz:install-dismissed-at';
-  const APP_INSTALLED_KEY = 'hajz:app-installed';
+  // Per-office install state: dismissing or installing the Hajz directory
+  // app (or another office's page) must never hide this page's own install
+  // bar. In the unified deployment API_PREFIX is '/e/<slug>', so each
+  // office gets its own keys; a standalone business page keeps the legacy
+  // keys (its origin has no directory page to clash with).
+  const INSTALL_SCOPE = API_PREFIX ? `${API_PREFIX}/` : '/';
+  const INSTALL_DISMISSED_KEY = API_PREFIX ? `hajz:install-dismissed-at:${INSTALL_SCOPE}` : 'hajz:install-dismissed-at';
+  const APP_INSTALLED_KEY = API_PREFIX ? `hajz:app-installed:${INSTALL_SCOPE}` : 'hajz:app-installed';
   let deferredInstall = null;
   const isStandaloneApp = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const installWasDismissed = () => { try { const at = Number(localStorage.getItem(INSTALL_DISMISSED_KEY) || 0); return !!at && (Date.now() - at < 30 * 24 * 60 * 60 * 1000); } catch { return false; } };
@@ -509,7 +515,10 @@
     try { localStorage.setItem(INSTALL_DISMISSED_KEY, String(Date.now())); } catch { /* private mode */ }
   });
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/directory-sw.js', { scope: '/' }).catch(() => {});
+    // This office's own service worker, scoped to this office's page only,
+    // so installing from here installs this office's interface — not the
+    // Hajz directory app at '/'.
+    try { navigator.serviceWorker.register(`${API_PREFIX}/entity-sw.js`, { scope: INSTALL_SCOPE }).catch(() => {}); } catch { /* ignore */ }
   }
   if (!D.preview && installBar) setTimeout(() => showInstallBar(), 1200);
 

@@ -609,6 +609,7 @@ test('all-at-once additions: convert request, new counter, city/open filters, sh
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'icon-512.png')), '512 icon file exists');
     const entityManifest = await call('GET', '/e/salon-abood/manifest.webmanifest');
     assert.equal(entityManifest.json.start_url, '/e/salon-abood/', 'entity manifest unchanged');
+    assert.equal(entityManifest.json.scope, '/e/salon-abood/', 'entity manifest scope is the office page only');
     assert.ok(entityManifest.json.icons.some((i) => i.src === '/img/icon-192.png' && i.sizes === '192x192'), 'entity manifest 192 icon for installability');
     assert.ok(entityManifest.json.icons.some((i) => i.src === '/img/icon-512.png' && i.sizes === '512x512'), 'entity manifest 512 icon for installability');
     const sw = await call('GET', '/directory-sw.js');
@@ -616,6 +617,10 @@ test('all-at-once additions: convert request, new counter, city/open filters, sh
     assert.ok(sw.text.includes("addEventListener('fetch'"), 'directory SW has fetch handler');
     assert.ok(sw.text.includes("addEventListener('install'"), 'directory SW installs');
     assert.ok(!sw.text.includes('caches.open'), 'directory SW caches nothing (passthrough only)');
+    const entitySw = await call('GET', '/e/salon-abood/entity-sw.js');
+    assert.equal(entitySw.status, 200);
+    assert.ok(entitySw.text.includes("addEventListener('fetch'"), 'entity SW has fetch handler');
+    assert.ok(!entitySw.text.includes('caches.open'), 'entity SW caches nothing (passthrough only)');
     // Entity page carries its own install banner (download the app from the
     // browser); shop admin still carries none of the directory pieces.
     const page = await call('GET', '/e/salon-abood');
@@ -625,7 +630,11 @@ test('all-at-once additions: convert request, new counter, city/open filters, sh
     const bookJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'book.js'), 'utf8');
     assert.ok(bookJs.includes('beforeinstallprompt'), 'entity install prompt handling');
     assert.ok(bookJs.includes('deferredInstall.prompt()'), 'entity button triggers the native install prompt');
-    assert.ok(bookJs.includes("'/directory-sw.js'"), 'entity page registers the directory service worker');
+    assert.ok(bookJs.includes('/entity-sw.js'), 'entity page registers its own office service worker');
+    assert.ok(!bookJs.includes("'/directory-sw.js'"), 'entity page does not register the directory service worker');
+    assert.ok(bookJs.includes('hajz:install-dismissed-at:'), 'entity install dismissed key is per-office');
+    assert.ok(bookJs.includes('hajz:app-installed:'), 'entity installed key is per-office');
+    assert.ok(page.text.includes('صالون عبود —'), 'entity install bar names the office itself');
     for (const piece of ['data-share-slug', 'install-hajz', 'directory-sw', 'data-open-now', 'share-qr-box', 'data-city-filter']) {
       assert.ok(!page.text.includes(piece), 'entity page has no ' + piece);
     }

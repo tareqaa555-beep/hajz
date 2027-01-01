@@ -78,7 +78,7 @@ ${extra}
 <link rel="stylesheet" id="font-css" href="${esc(fontHref(s.font, lang))}">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
-<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-kinds1-install1">
+<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-kinds1-install2">
 <style id="vars">:root{--brand:${color};--brand2:${safeColor2(s.color2)};--font:${fontStack(s.font)}}</style>
 </head>`;
 }
@@ -244,14 +244,14 @@ ${footer({ s, t, lang, team, basePath })}
   <div class="bar-in"><div class="bar-sum" id="bar-sum"></div><button type="button" class="btn" id="bar-next">${esc(t.next)}${icon('arrow-right', 'i flip')}</button></div>
 </div>
 <div class="install-bar" id="install-bar" hidden role="region" aria-label="${esc(t.installAppTitle || 'Install app')}">
-  <div class="install-txt"><b>${esc(t.installAppTitle)}</b><span>${esc(t.installAppText)}</span></div>
+  <div class="install-txt"><b>${esc(t.installAppTitle)}</b><span>${basePath ? `${esc(s.name)} — ` : '' }${esc(t.installAppText)}</span></div>
   <button type="button" class="btn install-go" id="install-app">${esc(t.installApp)}</button>
   <button type="button" class="install-x" id="install-close" aria-label="${esc(t.installDismiss)}">×</button>
   <p class="install-hint" id="install-hint" hidden></p>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>window.HAJZ=${inlineJson(clientData)};</script>
-<script src="${basePath}/js/book.js?v=${VERSION}-kinds1-install1" defer></script>
+<script src="${basePath}/js/book.js?v=${VERSION}-kinds1-install2" defer></script>
 <script>(function(){var i=document.getElementById('svc-search');if(!i)return;i.addEventListener('input',function(){var q=i.value.trim().toLowerCase();document.querySelectorAll('#step-service .svc').forEach(function(b){b.hidden=q!==''&&b.textContent.toLowerCase().indexOf(q)===-1;});});})();</script>
 </body>
 </html>`;
@@ -372,7 +372,7 @@ function renderManifest(s, basePath = '') {
     lang: 'ar',
     dir: 'rtl',
     start_url: startUrl,
-    scope: basePath || '/',
+    scope: basePath ? `${basePath}/` : '/',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: safeColor(s.color),
