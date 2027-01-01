@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حجز — تفعيل صفحة مجمع الدكتور عبدالسلام عواس لطب الأسنان</title>
+<style>
+:root{--petrol:#0E515A;--petrol2:#1B7F89;--navy:#08122B;--gold:#C9A227;--bg:#EAF4F4;--card:#fff;--ink:#14272B;--muted:#5B7378;--line:#CFE0E0;--ok:#177245;--warn-bg:#FFF4D6;--warn-line:#E4C65B;--danger:#B3261E}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#DCEEEE,#F4FAFA);color:var(--ink);line-height:1.65}
+.wrap{max-width:460px;margin:0 auto;padding:14px 14px 28px}
+.brand{display:flex;align-items:center;gap:10px;background:var(--petrol);color:#fff;border-radius:18px;padding:12px 16px}
+.logo{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--petrol2),var(--gold));display:grid;place-items:center;font-size:22px;font-weight:800;flex:0 0 auto}
+.brand h1{font-size:20px;margin:0;line-height:1.2}
+.brand p{margin:0;font-size:12.5px;opacity:.85}
+.pill{margin-inline-start:auto;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:3px 10px;font-size:12px;white-space:nowrap}
+.steps{display:flex;gap:8px;margin:14px 0}
+.steps li{list-style:none}
+ol.steps{padding:0}
+.steps li{flex:1;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;font-size:13px;color:var(--muted)}
+.steps li b{display:block;font-size:15px}
+.steps li.active{border-color:var(--petrol);color:var(--petrol);background:#EAF4F4;font-weight:700}
+.steps li.done{border-color:var(--ok);color:var(--ok)}
+.screen{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:18px 16px;box-shadow:0 6px 20px rgba(14,81,90,.08)}
+.screen[hidden]{display:none}
+h2{font-size:21px;margin:2px 0 8px;color:var(--petrol)}
+h2:focus{outline:none}
+.sub{color:var(--muted);font-size:15px;margin:0 0 14px}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:15px 18px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;margin-top:12px}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn-primary{background:var(--petrol);color:#fff}
+.btn-primary:active{background:#0A3D44}
+.btn-secondary{background:#EAF4F4;color:var(--petrol);border:1.5px solid var(--petrol2)}
+.btn-small{width:auto;display:inline-block;font-size:14px;padding:9px 16px;margin-top:8px}
+.note{background:#F2F8F8;border:1.5px dashed var(--petrol2);border-radius:14px;padding:10px 14px;font-size:14px;margin:12px 0}
+.note b{color:var(--petrol)}
+.msg{border-radius:12px;padding:10px 14px;font-size:15px;margin:12px 0}
+.msg.ok{background:#E6F4EA;color:var(--ok);border:1px solid #9ED3AE}
+.msg.err{background:#FDECEA;color:var(--danger);border:1px solid #F3B1AB}
+.msg[hidden]{display:none}
+/* WhatsApp mock */
+.wa{border-radius:16px;overflow:hidden;border:1px solid #B9CFC9;margin:6px 0 4px}
+.wa-head{background:#075E54;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:15px}
+.wa-head .waava{width:34px;height:34px;border-radius:50%;background:#25D366;display:grid;place-items:center;font-weight:800}
+.wa-head small{display:block;opacity:.8;font-size:11.5px;line-height:1.2}
+.wa-body{background:#ECE5DD;padding:14px 12px 10px;min-height:120px}
+.bubble{background:#fff;border-radius:10px;border-start-start-radius:2px;padding:10px 12px;font-size:15px;max-width:88%;box-shadow:0 1px 2px rgba(0,0,0,.18);white-space:pre-line}
+.bubble .time{display:block;text-align:left;font-size:11px;color:#8696A0;margin-top:4px}
+.bubble.code-bubble{margin-top:10px}
+.code-big{direction:ltr;display:inline-block;font-size:24px;font-weight:800;letter-spacing:6px;color:var(--petrol)}
+/* Clinic card */
+.clinic-head{display:flex;gap:12px;align-items:center}
+.clinic-ava{width:62px;height:62px;border-radius:18px;background:linear-gradient(135deg,var(--petrol),var(--petrol2));display:grid;place-items:center;font-size:30px;flex:0 0 auto}
+.clinic-head h3{margin:0;font-size:19px;color:var(--petrol);line-height:1.35}
+.clinic-head p{margin:0;color:var(--muted);font-size:13.5px}
+.status-pill{display:inline-block;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;margin-top:10px}
+.status-hidden{background:#FFF4D6;color:#7A5B00;border:1px solid var(--warn-line)}
+.status-live{background:#E6F4EA;color:var(--ok);border:1px solid #9ED3AE}
+.svc{display:flex;justify-content:space-between;align-items:center;background:#F7FBFB;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px;font-size:15px}
+.svc small{color:var(--muted);display:block;font-size:12.5px}
+.price{font-weight:800;color:var(--petrol);white-space:nowrap}
+label{display:block;font-weight:700;margin:14px 0 6px;font-size:16px}
+.hint{color:var(--muted);font-size:13px;margin:2px 0 0}
+input[type=text],input[type=tel]{width:100%;border:2px solid var(--line);border-radius:14px;padding:14px;font-size:20px;font-family:inherit;text-align:center}
+input[type=text]:focus,input[type=tel]:focus{border-color:var(--petrol);outline:none}
+#otpInput{direction:ltr;letter-spacing:10px;font-weight:800}
+.masked{direction:ltr;unicode-bidi:isolate;font-weight:700;color:var(--petrol)}
+.slots{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.slot{border:1.5px solid var(--petrol2);border-radius:10px;padding:8px 14px;font-size:15px;background:#fff}
+.slot.taken{border-color:#C7D2D2;color:#93A5A5;background:#F0F3F3;text-decoration:line-through}
+.check-list{padding:0;list-style:none;margin:6px 0}
+.check-list li{background:#F7FBFB;border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-top:10px;font-size:15.5px}
+.check-list li b{color:var(--petrol)}
+.check-list small{color:var(--muted);display:block;font-size:13px}
+.big-check{width:72px;height:72px;border-radius:50%;background:#E6F4EA;border:2px solid #9ED3AE;display:grid;place-items:center;font-size:36px;margin:4px auto 10px}
+.center{text-align:center}
+.dates{display:flex;gap:10px;margin-top:12px}
+.dates .d{flex:1;border-radius:14px;padding:12px;text-align:center;font-size:14px}
+.dates .d.start{background:#E6F4EA;border:1px solid #9ED3AE}
+.dates .d.end{background:#F2F8F8;border:1px solid var(--line)}
+.dates b{display:block;font-size:16px;color:var(--petrol);margin-top:2px}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:18px}
+footer b{color:var(--navy)}
+.restart{background:none;border:0;color:var(--petrol2);font-size:14px;cursor:pointer;font-family:inherit;text-decoration:underline;padding:6px}
+@media (prefers-reduced-motion:no-preference){.screen{animation:fade .18s ease-out}@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
+
+.appmock{border:2px solid var(--petrol2);border-radius:22px;padding:16px;background:#fff;box-shadow:0 10px 30px rgba(14,81,90,.14);margin-top:14px}
+.appmock-head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,var(--petrol),var(--petrol2));color:#fff;border-radius:16px;padding:10px 14px;margin:-4px -4px 14px}
+.appmock-head b{font-size:17px}
+.appmock-head span{font-size:11.5px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:3px 9px}
+.app-label{font-weight:800;color:var(--petrol);margin:16px 0 2px;font-size:15px}
+.appmock .btn[disabled]{opacity:.65;cursor:not-allowed}
+
+.offer{margin-top:16px;border:1.5px solid var(--line);border-radius:18px;padding:14px;background:#F7FBFB}
+.offer .app-label{margin-top:10px}
+.intro{margin:0 0 14px;border:1.5px solid var(--line);border-radius:18px;background:#F7FBFB;padding:12px 14px;text-align:center}
+.intro b{color:var(--petrol)}
+.intro p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">ح</div>
+    <div><h1>حجز</h1><p>تفعيل صفحة عيادتك</p></div>
+    <span class="pill">جاهزة للتفعيل</span>
+  </div>
+
+  <div class="intro" role="note">
+    <b>تطبيق «حجز» من كريتيف ميديا — لتسهيل عمليات الحجز لدى العيادة</b>
+    <p>صفحة حجز خاصة بعيادتك تثبّتها على جوالك من المتصفح، وتدير حجوزاتك من لوحتك أو تلغرام بسهولة.</p>
+  </div>
+
+  <ol class="steps" aria-label="خطوات التفعيل">
+    <li id="step-tab-1" class="active"><b>١</b>افتح صفحتك</li>
+    <li id="step-tab-2"><b>٢</b>أكّد رقمك</li>
+    <li id="step-tab-3"><b>٣</b>ابدأ استقبال الحجوزات</li>
+  </ol>
+
+  <div id="liveMsg" class="msg" role="status" aria-live="polite" hidden></div>
+
+  <!-- Screen 1: WhatsApp mock + hidden clinic page -->
+  <section class="screen" id="screen1" aria-labelledby="h1">
+    <h2 id="h1" tabindex="-1">شوف واجهة تطبيق عيادتك قبل التفعيل</h2>
+    <p class="sub">صفحتك في «حجز» جاهزة هنا: شوفها وجرّبها، وفعّلها بزر واحد إذا عجبتك — بدون تسجيل وبدون تعبئة نموذج.</p>
+
+    <div class="appmock" id="clinicInterface" aria-label="واجهة تطبيق العيادة في حجز">
+      <div class="appmock-head"><b>حجز</b><span>قبل التفعيل</span></div>
+      <div class="clinic-head">
+        <span class="clinic-ava" aria-hidden="true">✚</span>
+        <div>
+          <h3>مجمع الدكتور عبدالسلام عواس لطب الاسنان</h3>
+          <p>صنعاء — شارع تعز جوار فندق هيلتون مدرسة النبأ<br>تقدر تعدّل خدماتك وأوقاتك وبياناتك بعد التفعيل من لوحتك</p>
+        </div>
+      </div>
+      <span class="status-pill status-hidden" id="visibilityPill">بانتظار تفعيلك — تظهر للزبائن بعد التفعيل</span>
+      <p class="app-label">اختر الخدمة</p>
+      <div class="svc"><span>كشف وفحص أول<small>تقدر تغيّر الخدمات والأوقات بعد التفعيل، مو لازم الآن</small></span><span class="price">مقترح</span></div>
+      <div class="svc"><span>تنظيف وتلميع<small>خدمة مقترحة — تقدر تؤكدها أو تغيّرها بعد التفعيل</small></span><span class="price">مقترح</span></div>
+      <p class="app-label">اختر الوقت</p>
+      <div class="slots" aria-label="أوقات العيادة">
+        <span class="slot">10:00 صباحًا</span>
+        <span class="slot taken" aria-label="محجوز">11:00 — محجوز</span>
+        <span class="slot">12:00 ظهرًا</span>
+        <span class="slot">4:00 عصرًا</span>
+        <span class="slot taken" aria-label="محجوز">5:00 — محجوز</span>
+        <span class="slot">6:00 مساءً</span>
+      </div>
+      <button class="btn btn-secondary" type="button" disabled>احجز موعدك — تتفعّل بعد تفعيل الصفحة</button>
+      <div class="note">💡 <b>هذي واجهة صفحتك كما بيشوفها الزبون.</b> ما عليك تسوي شيء الآن — عجبك الشكل؟ فعّلها بزر واحد، وأي تعديل تريده تسويه بعدين على مهلك من لوحتك.</div>
+      <button class="btn btn-primary" id="activateBtn" type="button">عجبتني — فعّل صفحتي مجانًا ←</button>
+      <p class="hint center">بعد التفعيل فقط تبدأ تجربتك المجانية لمدة 14 يومًا، وتظهر صفحتك للزبائن.</p>
+      <div class="offer" aria-label="تحميل التطبيق والسعر والخدمات">
+        <p class="app-label" style="margin-top:0">حمّل تطبيق عيادتك</p>
+        <p class="hint" style="margin-top:2px">تطبيق مجاني باسم عيادتك وشعارك، جاهز للتحميل على جوالك.</p>
+        <a class="btn btn-primary" id="downloadAppBtn" href="https://hajz-production.up.railway.app/e/awass-dental" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">حمّل التطبيق لجوالك وجرّبه ↓</a>
+        <div class="msg ok" id="downloadMsg" role="status" hidden>يفتح صفحة العيادة في «حجز» — ومنها اضغط «حمّل التطبيق» في شريط التحميل وبيثبّت على جوالك من المتصفح مباشرة.</div>
+        <p class="app-label">السعر والخدمات</p>
+        <ul class="check-list">
+          <li><b>تجربة مجانية لمدة 14 يوم</b><small>تبدأ من يوم تفعيلك، مو من اليوم</small></li>
+          <li><b>اشتراك شهري 3000 ريال فقط</b><small>بعد انتهاء التجربة المجانية</small></li>
+          <li><b>دعم فني 24 ساعة</b><small>عبر واتساب وتلغرام — كريتيف ميديا: 773201030 (واتساب) · @Hajzye_bot (تلغرام)</small></li>
+        </ul>
+        <p class="hint center">التطبيق من <b>كريتيف ميديا Creative Media</b></p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- Screen 2: OTP confirm -->
+  <section class="screen" id="screen2" aria-labelledby="h2" hidden>
+    <h2 id="h2" tabindex="-1">أكّد إنك صاحب العيادة</h2>
+    <p class="sub">عشان ما حد ثاني يفعّل صفحتك، بنرسل <b>رقم سري من 4 أرقام</b> لرقم العيادة اللي عندنا:</p>
+    <p class="center" style="font-size:19px"><span class="masked">771•••153</span> <span style="color:var(--muted);font-size:13px">(رقم الجوال المسجل لعيادتك)</span></p>
+    <button class="btn btn-primary" id="sendCodeBtn" type="button">أرسل لي الرقم السري في واتساب</button>
+    <div class="wa" id="waCodeBox" aria-label="وصول الرقم السري" hidden>
+      <div class="wa-head"><span class="waava">ح</span><span>حجز<small>واتساب</small></span></div>
+      <div class="wa-body">
+        <p class="bubble code-bubble">رقمك السري لتفعيل صفحة عيادتك في حجز هو:
+<span class="code-big">1234</span>
+<span class="time">الآن ✓✓</span></p>
+        <p class="hint" style="margin-top:8px">اكتب هذا الرقم في الخانة بالأسفل واضغط تأكيد.</p>
+      </div>
+    </div>
+    <label for="otpInput">اكتب الرقم السري هنا</label>
+    <input type="tel" id="otpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="• • • •" aria-describedby="otpHint">
+    <p class="hint" id="otpHint">اكتب الأربعة الأرقام اللي وصلتك في واتساب، وبعدها اضغط تأكيد.</p>
+    <div class="msg err" id="otpError" role="alert" hidden>الرقم ما هو صحيح. تأكد من الأربعة الأرقام وحاول مرة ثانية — ما بيصير شيء، خذ راحتك.</div>
+    <button class="btn btn-primary" id="confirmCodeBtn" type="button">تأكيد وتفعيل الصفحة ✓</button>
+    <button class="btn btn-secondary" id="backBtn" type="button">رجوع لصفحتي</button>
+  </section>
+
+  <!-- Screen 3: Success -->
+  <section class="screen" id="screen3" aria-labelledby="h3" hidden>
+    <div class="big-check" aria-hidden="true">✓</div>
+    <h2 id="h3" tabindex="-1" class="center">تم تفعيل صفحتك!</h2>
+    <p class="sub center">صفحتك الآن ظاهرة للزبائن وتقدر تستقبل الحجوزات. اضغط «افتح لوحة عيادتي» لإدارة حجوزاتك من تلغرام.</p>
+    <span class="status-pill status-live" id="livePill">✓ ظاهرة الآن للزبائن في حجز</span>
+    <div class="dates">
+      <div class="d start">بدأت تجربتك المجانية<b id="startDate">اليوم</b></div>
+      <div class="d end">ينتهي بعد 14 يوم<b id="endDate">—</b></div>
+    </div>
+    <p class="hint">• <b>تجربتك المجانية لمدة 14 يوم بدأت من يوم التفعيل هذا</b>، مو من يوم أضفناك. ما خسرت ولا يوم وانت ما تدري.</p>
+    <a class="btn btn-primary" id="dashboardBtn" href="https://t.me/Hajzye_bot" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">افتح لوحة عيادتي ←</a>
+    <div class="msg ok" id="dashboardMsg" role="status" hidden>يفتح بوت «حجز» في تلغرام — منه تدير لوحتك وحجوزاتك بأزرار سريعة، ولوحة الويب الكاملة من التطبيق.</div>
+    <a class="btn btn-secondary" href="https://t.me/Hajzye_bot" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">أو قم بإدارة لوحتك من تلغرام ↗</a>
+    <button class="btn btn-secondary" id="viewInterfaceBtn" type="button">شوف صفحتي كما يشوفها الزبون</button>
+    <h3 style="color:var(--petrol);margin:16px 0 2px">أول ما توصل اللوحة — 3 خطوات بسيطة على مهلك:</h3>
+    <ul class="check-list">
+      <li><b>١. تأكد من أوقات الدوام</b><small>حطيناها أساسية للعرض، عدّلها متى تحب</small></li>
+      <li><b>٢. أضف خدماتك</b><small>الكشف، التنظيف، التقويم… من لوحتك متى ما تحب</small></li>
+      <li><b>٣. شارك رابطك</b><small>انسخ رابط صفحتك وارسله لزبائنك في واتساب</small></li>
+    </ul>
+    <p class="hint center">ومن صفحتك تقدر تحمّل تطبيق عيادتك — شوف قسم «حمّل تطبيق عيادتك» تحت الواجهة.</p>
+  </section>
+
+  <p class="center"><button class="restart" id="restartBtn" type="button" hidden>↺ البدء من جديد</button></p>
+  <footer>تطبيق «حجز» من فريق <b>Creative Media</b> لعيادة مجمع الدكتور عبدالسلام عواس لطب الأسنان — للاستفسار: 773201030 (واتساب) · <span dir="ltr">@Hajzye_bot</span> (تلغرام)</footer>
+</div>
+<script>
+(function(){
+  var ACTIVATION_CODE = "1234";
+  var screens = {1:document.getElementById("screen1"),2:document.getElementById("screen2"),3:document.getElementById("screen3")};
+  var tabs = {1:document.getElementById("step-tab-1"),2:document.getElementById("step-tab-2"),3:document.getElementById("step-tab-3")};
+  var live = document.getElementById("liveMsg");
+  function say(text, ok){
+    live.textContent = text;
+    live.className = "msg " + (ok ? "ok" : "err");
+    live.hidden = false;
+  }
+  function showStep(n){
+    for (var k in screens){
+      var on = (Number(k) === n);
+      screens[k].hidden = !on;
+      tabs[k].classList.toggle("active", on);
+      tabs[k].classList.toggle("done", Number(k) < n);
+      if (on) tabs[k].setAttribute("aria-current","step"); else tabs[k].removeAttribute("aria-current");
+    }
+    var heads = {1:"h1",2:"h2",3:"h3"};
+    var h = document.getElementById(heads[n]);
+    if (h) h.focus({preventScroll:false});
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  function fmt(d){ return new Intl.DateTimeFormat("ar-u-nu-latn",{day:"numeric",month:"long",year:"numeric"}).format(d); }
+
+  document.getElementById("activateBtn").addEventListener("click", function(){ showStep(2); });
+  document.getElementById("backBtn").addEventListener("click", function(){ showStep(1); });
+
+  var sendBtn = document.getElementById("sendCodeBtn");
+  var waBox = document.getElementById("waCodeBox");
+  var otp = document.getElementById("otpInput");
+  var otpErr = document.getElementById("otpError");
+  sendBtn.addEventListener("click", function(){
+    waBox.hidden = false;
+    otpErr.hidden = true;
+    say("وصل الرقم السري في الرسالة بالأسفل. اكتبه في الخانة واضغط تأكيد.", true);
+    otp.focus();
+  });
+  otp.addEventListener("input", function(){ otp.value = otp.value.replace(/[^0-9]/g,"").slice(0,4); otpErr.hidden = true; });
+
+  document.getElementById("confirmCodeBtn").addEventListener("click", function(){
+    if (otp.value !== ACTIVATION_CODE){
+      otpErr.hidden = false;
+      say("الرقم السري ما هو صحيح، جرّب مرة ثانية.", false);
+      otp.select();
+      return;
+    }
+    var start = new Date();
+    var end = new Date(start.getTime());
+    end.setDate(end.getDate() + 14);
+    document.getElementById("startDate").textContent = fmt(start);
+    document.getElementById("endDate").textContent = fmt(end);
+    var pill = document.getElementById("visibilityPill");
+    pill.textContent = "✓ ظاهرة الآن للزبائن في حجز";
+    pill.className = "status-pill status-live";
+    document.getElementById("restartBtn").hidden = false;
+    say("تم! تفعّلت صفحتك وبدأت تجربتك المجانية 14 يوم من اليوم.", true);
+    showStep(3);
+  });
+
+  document.getElementById("viewInterfaceBtn").addEventListener("click", function(){
+    showStep(1);
+    setTimeout(function(){
+      document.getElementById("clinicInterface").scrollIntoView({behavior:"smooth",block:"start"});
+    }, 60);
+    say("هذي صفحتك كما يشوفها الزبون الآن — ظاهرة وفيها قسم تحميل التطبيق والسعر والخدمات.", true);
+  });
+  document.getElementById("restartBtn").addEventListener("click", function(){ location.reload(); });
+})();
+</script>
+</body>
+</html>

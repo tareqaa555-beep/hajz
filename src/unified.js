@@ -1437,6 +1437,20 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     return res.status(404).type('text').send('Not found');
   });
 
+  // First-client activation page: a clean shareable link for the clinic owner
+  // (e.g. /e/awass-dental/activate) to send in a WhatsApp message. The page
+  // itself lives in public/activate-awass.html; only that one entity's link
+  // serves it, every other slug 404s so no other office gets a wrong page.
+  app.get('/e/:slug/activate', (req, res) => {
+    const entity = bySlug(req.params.slug);
+    const file = path.join(publicDir, 'activate-awass.html');
+    if (!entity || entity.status === 'suspended' || req.params.slug !== 'awass-dental' || !fs.existsSync(file)) {
+      return res.status(404).type('html').send(simplePage('حجز', '<h1>ما لقينا هذه الصفحة</h1><p>تأكد من الرابط، أو ارجع إلى <a href="/">دليل حجز</a></p>'));
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.sendFile(file);
+  });
+
   // Each entity: the full existing Hajz app for that business only.
   app.use('/e/:slug', (req, res, next) => {
     const entity = bySlug(req.params.slug);
