@@ -78,7 +78,7 @@ ${extra}
 <link rel="stylesheet" id="font-css" href="${esc(fontHref(s.font, lang))}">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}</script>
-<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-kinds1">
+<link rel="stylesheet" href="${basePath}/css/book.css?v=${VERSION}-kinds1-install1">
 <style id="vars">:root{--brand:${color};--brand2:${safeColor2(s.color2)};--font:${fontStack(s.font)}}</style>
 </head>`;
 }
@@ -243,9 +243,15 @@ ${footer({ s, t, lang, team, basePath })}
 <div class="bar" id="bar" hidden>
   <div class="bar-in"><div class="bar-sum" id="bar-sum"></div><button type="button" class="btn" id="bar-next">${esc(t.next)}${icon('arrow-right', 'i flip')}</button></div>
 </div>
+<div class="install-bar" id="install-bar" hidden role="region" aria-label="${esc(t.installAppTitle || 'Install app')}">
+  <div class="install-txt"><b>${esc(t.installAppTitle)}</b><span>${esc(t.installAppText)}</span></div>
+  <button type="button" class="btn install-go" id="install-app">${esc(t.installApp)}</button>
+  <button type="button" class="install-x" id="install-close" aria-label="${esc(t.installDismiss)}">×</button>
+  <p class="install-hint" id="install-hint" hidden></p>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>window.HAJZ=${inlineJson(clientData)};</script>
-<script src="${basePath}/js/book.js?v=${VERSION}-kinds1" defer></script>
+<script src="${basePath}/js/book.js?v=${VERSION}-kinds1-install1" defer></script>
 <script>(function(){var i=document.getElementById('svc-search');if(!i)return;i.addEventListener('input',function(){var q=i.value.trim().toLowerCase();document.querySelectorAll('#step-service .svc').forEach(function(b){b.hidden=q!==''&&b.textContent.toLowerCase().indexOf(q)===-1;});});})();</script>
 </body>
 </html>`;
@@ -357,14 +363,25 @@ function renderPoster({ settings: s, svg, lang, url, basePath = '' }) {
 
 function renderManifest(s, basePath = '') {
   const logo = withBase(s.logo, basePath);
+  const startUrl = basePath ? `${basePath}/` : '/';
   return {
+    id: startUrl,
     name: s.name,
     short_name: String(s.name).slice(0, 12),
-    start_url: basePath ? `${basePath}/` : '/',
+    description: String(s.tagline || s.about || s.name || '').slice(0, 200),
+    lang: 'ar',
+    dir: 'rtl',
+    start_url: startUrl,
+    scope: basePath || '/',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: safeColor(s.color),
-    icons: [logo ? { src: logo, sizes: '512x512' } : { src: '/img/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    icons: [
+      ...(logo ? [{ src: logo, sizes: '512x512' }] : []),
+      { src: '/img/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/img/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/img/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+    ],
   };
 }
 

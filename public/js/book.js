@@ -445,6 +445,74 @@
   }
 
   // ------------------------------------------------------------- extras
+  // App install ("download the app" from the browser): show a dismissible
+  // banner; the button triggers the browser's native install prompt when
+  // available, otherwise it shows Add-to-Home-Screen steps for this device.
+  const installBar = $('#install-bar');
+  const installAppBtn = $('#install-app');
+  const installCloseBtn = $('#install-close');
+  const installHintEl = $('#install-hint');
+  const INSTALL_DISMISSED_KEY = 'hajz:install-dismissed-at';
+  const APP_INSTALLED_KEY = 'hajz:app-installed';
+  let deferredInstall = null;
+  const isStandaloneApp = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  const installWasDismissed = () => { try { const at = Number(localStorage.getItem(INSTALL_DISMISSED_KEY) || 0); return !!at && (Date.now() - at < 30 * 24 * 60 * 60 * 1000); } catch { return false; } };
+  const hideInstallBar = () => { if (installBar) installBar.hidden = true; };
+  const showInstallBar = (force = false) => {
+    if (!installBar || D.preview || isStandaloneApp()) return;
+    if (!force && installWasDismissed()) return;
+    try { if (localStorage.getItem(APP_INSTALLED_KEY)) return; } catch { /* private mode */ }
+    installBar.hidden = false;
+  };
+  const installHintText = () => {
+    const ua = navigator.userAgent || '';
+    const inTelegram = !!(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData);
+    if (inTelegram) return t.installHintTelegram;
+    if (/iPhone|iPad|iPod/i.test(ua)) return t.installHintIos;
+    if (/Android/i.test(ua)) return t.installHintAndroid;
+    return t.installHintGeneric;
+  };
+  const showInstallHint = () => {
+    if (!installHintEl) return;
+    installHintEl.textContent = installHintText();
+    installHintEl.hidden = false;
+  };
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstall = event;
+    if (installHintEl) installHintEl.hidden = true;
+    showInstallBar();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    hideInstallBar();
+    try { localStorage.setItem(APP_INSTALLED_KEY, '1'); } catch { /* private mode */ }
+  });
+  if (installAppBtn) installAppBtn.addEventListener('click', async () => {
+    showInstallBar(true);
+    if (deferredInstall) {
+      try {
+        deferredInstall.prompt();
+        const choice = await deferredInstall.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          hideInstallBar();
+          try { localStorage.setItem(APP_INSTALLED_KEY, '1'); } catch { /* private mode */ }
+        } else showInstallHint();
+      } catch { showInstallHint(); }
+      deferredInstall = null;
+      return;
+    }
+    showInstallHint();
+  });
+  if (installCloseBtn) installCloseBtn.addEventListener('click', () => {
+    hideInstallBar();
+    try { localStorage.setItem(INSTALL_DISMISSED_KEY, String(Date.now())); } catch { /* private mode */ }
+  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/directory-sw.js', { scope: '/' }).catch(() => {});
+  }
+  if (!D.preview && installBar) setTimeout(() => showInstallBar(), 1200);
+
   const shareBtn = $('#share');
   if (shareBtn) {
     shareBtn.addEventListener('click', async () => {

@@ -731,6 +731,15 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px; }
 .bar-sum b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-sum span { color: var(--muted); }
 .bar .btn { width: auto; padding: 13px 20px; }
+.install-bar { position: fixed; inset-inline: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 45; max-width: 728px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 12px 14px; animation: rise .35s var(--ease); }
+.install-bar[hidden] { display: none; }
+.install-txt { flex: 1 1 180px; min-width: 0; display: grid; gap: 1px; }
+.install-txt b { font-size: 15px; }
+.install-txt span { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.install-go { width: auto; padding: 12px 18px; }
+.install-x { font: inherit; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+.install-bar .install-hint { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .install-bar { animation: none; } }
 .btn { display: inline-flex; }
 .btn.danger { color: var(--bad); }
 

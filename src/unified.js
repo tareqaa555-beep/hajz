@@ -647,6 +647,15 @@ ${bySection.map(({ sec, items }) => `<button type="button" class="stat stat-cat"
 .join-cta p{margin:0 auto 16px;color:#607487;line-height:1.8;max-width:520px}
 .join-btn{display:inline-flex;align-items:center;justify-content:center;font-weight:800;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 26px;min-height:48px;text-decoration:none;box-shadow:0 8px 18px rgba(14,81,90,.25)}
 footer{text-align:center;color:#84A3A8;font-size:13px;margin-top:36px}footer a{color:#0E515A}.hajz-footer{margin-top:30px;border-radius:22px;padding:22px 18px;text-align:center;color:#fff;background:var(--hajz-grad-text);box-shadow:0 12px 28px rgba(14,81,90,.28)}.hajz-footer-brand{font-size:20px;font-weight:800;letter-spacing:.02em}.hajz-footer-sub{font-size:13px;opacity:.85;margin-top:2px}.hajz-footer-phone{display:inline-block;margin-top:10px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.45);color:#fff;font-weight:800;text-decoration:none;border-radius:999px;padding:8px 20px;min-height:44px;line-height:28px}.hajz-footer-phone:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.install-bar{position:fixed;inset-inline:12px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:65;max-width:560px;margin-inline:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1.5px solid #DFEAEB;border-radius:22px;box-shadow:0 16px 36px rgba(14,81,90,.22);padding:12px 14px}
+.install-bar[hidden]{display:none}
+.install-txt{flex:1 1 180px;min-width:0;display:grid;gap:1px;text-align:start}
+.install-txt b{font-size:15px;color:#1F333A}
+.install-txt span{font-size:13px;color:#607487;line-height:1.5}
+.install-go{font:inherit;font-weight:800;border:0;border-radius:999px;background:var(--hajz-grad-text);color:#fff;padding:12px 18px;min-height:44px;cursor:pointer}
+.install-x{font:inherit;width:36px;height:36px;flex:0 0 auto;border-radius:999px;border:1.5px solid #D7E3E5;background:#E9F3F4;color:#607487;font-size:20px;line-height:1;cursor:pointer}
+.install-bar .install-hint{flex-basis:100%;margin:2px 0 0}
+.install-go:focus-visible,.install-x:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .bottom-nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:560px;margin-inline:auto;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid #DFEAEB;border-radius:28px;box-shadow:0 16px 36px rgba(14,81,90,.18);padding:8px}
 .bottom-nav button{font:inherit;font-size:12px;font-weight:800;color:#607487;background:transparent;border:0;border-radius:20px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;position:relative;white-space:nowrap;transition:background .15s ease,color .15s ease}
 .bottom-nav button svg{width:23px;height:23px}
@@ -757,6 +766,12 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
 </div>
 <footer class="hajz-footer"><div class="hajz-footer-brand">Creative Media</div><div class="hajz-footer-sub">كريتيف ميديا — تطوير وتسويق</div><a class="hajz-footer-phone" href="https://wa.me/967773201030" target="_blank" rel="noopener" dir="ltr">773201030</a></footer>
 </div>
+<div class="install-bar" id="install-bar" hidden role="region" aria-label="حمّل تطبيق حجز">
+<div class="install-txt"><b>حمّل تطبيق حجز على جوالك</b><span>ثبّته من المتصفح مباشرة — بدون متجر، وافتحه كأي تطبيق.</span></div>
+<button type="button" class="install-go" id="install-app">حمّل التطبيق</button>
+<button type="button" class="install-x" id="install-close" aria-label="إغلاق رسالة التحميل">×</button>
+<p class="install-hint" id="install-banner-hint" hidden></p>
+</div>
 <nav class="bottom-nav" aria-label="التنقل السفلي">
 <button type="button" data-tab="home" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button>
 <button type="button" data-tab="categories"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>الأقسام</span></button>
@@ -788,6 +803,10 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
   const openChip = document.querySelector('[data-open-now]');
   const installBtn = document.getElementById('install-hajz');
   const installHint = document.getElementById('install-hint');
+  const installBar = document.getElementById('install-bar');
+  const installAppBtn = document.getElementById('install-app');
+  const installCloseBtn = document.getElementById('install-close');
+  const installBannerHint = document.getElementById('install-banner-hint');
   const shareSheet = document.getElementById('share-sheet');
   const shareTitle = document.getElementById('share-title');
   const shareSubtitle = document.getElementById('share-subtitle');
@@ -1102,21 +1121,65 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
   if (shareCloseBtn) shareCloseBtn.addEventListener('click', closeShare);
   if (shareSheet) shareSheet.addEventListener('click', (event) => { if (event.target === shareSheet) closeShare(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeShare(); });
+  const INSTALL_DISMISSED_KEY = 'hajz:install-dismissed-at';
+  const APP_INSTALLED_KEY = 'hajz:app-installed';
+  const isStandaloneApp = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  const installWasDismissed = () => { try { const at = Number(localStorage.getItem(INSTALL_DISMISSED_KEY) || 0); return !!at && (Date.now() - at < 30 * 24 * 60 * 60 * 1000); } catch { return false; } };
+  const hideInstallBar = () => { if (installBar) installBar.hidden = true; };
+  const showInstallBar = (force) => {
+    if (!installBar || isStandaloneApp()) return;
+    if (!force && installWasDismissed()) return;
+    try { if (localStorage.getItem(APP_INSTALLED_KEY)) return; } catch { /* private mode */ }
+    installBar.hidden = false;
+  };
+  const installHintText = () => {
+    const ua = navigator.userAgent || '';
+    const inTelegram = !!(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData);
+    if (inTelegram) return 'انت داخل تيليغرام — افتح الرابط في كروم أو سفاري عشان يثبّت معك.';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'في الآيفون (سفاري): اضغط زر المشاركة ↑ ثم «إضافة إلى الشاشة الرئيسية».';
+    if (/Android/i.test(ua)) return 'في كروم أندرويد: افتح قائمة ⋮ ثم «تثبيت التطبيق».';
+    return 'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+  };
+  const showInstallHint = () => {
+    if (installBannerHint) { installBannerHint.textContent = installHintText(); installBannerHint.hidden = false; }
+    if (installHint) installHint.hidden = false;
+  };
+  const runInstall = async () => {
+    showInstallBar(true);
+    if (deferredInstall) {
+      try {
+        deferredInstall.prompt();
+        const choice = await deferredInstall.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          hideInstallBar();
+          try { localStorage.setItem(APP_INSTALLED_KEY, '1'); } catch { /* ignore */ }
+        } else showInstallHint();
+      } catch { showInstallHint(); }
+      deferredInstall = null;
+      return;
+    }
+    showInstallHint();
+  };
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferredInstall = event;
     if (installBtn) installBtn.hidden = false;
     if (installHint) installHint.hidden = true;
+    if (installBannerHint) installBannerHint.hidden = true;
+    showInstallBar(false);
   });
-  if (installBtn) installBtn.addEventListener('click', async () => {
-    if (deferredInstall) {
-      deferredInstall.prompt();
-      try { await deferredInstall.userChoice; } catch { /* ignore */ }
-      deferredInstall = null;
-      return;
-    }
-    if (installHint) installHint.hidden = false;
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    hideInstallBar();
+    try { localStorage.setItem(APP_INSTALLED_KEY, '1'); } catch { /* ignore */ }
   });
+  if (installAppBtn) installAppBtn.addEventListener('click', () => { runInstall(); });
+  if (installCloseBtn) installCloseBtn.addEventListener('click', () => {
+    hideInstallBar();
+    try { localStorage.setItem(INSTALL_DISMISSED_KEY, String(Date.now())); } catch { /* ignore */ }
+  });
+  if (installBtn) installBtn.addEventListener('click', () => { runInstall(); });
+  if (installBar) setTimeout(() => showInstallBar(false), 1500);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/directory-sw.js', { scope: '/' }).catch(() => {});
   }
@@ -1171,11 +1234,7 @@ ${views.map((v) => `<div class="share-qr" data-qr-for="${esc(v.slug)}">${v.qrSvg
     const btn = event.target.closest ? event.target.closest('[data-slide-install]') : null;
     if (!btn) return;
     event.preventDefault();
-    if (installBtn) {
-      installBtn.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
-      installBtn.click();
-    }
-    if (installHint) installHint.hidden = false;
+    runInstall();
   });
 
   refreshFavoriteButtons();
