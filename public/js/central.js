@@ -38,6 +38,8 @@
       invalid_kind: 'اختار نوع الشريحة من القائمة.',
       invalid_dates: 'تاريخ نهاية العرض لازم يكون بعد تاريخ البداية.',
       invalid_image: 'رابط الصورة لازم يكون رابط https كامل، أو اتركه فاضيًا.',
+      already_linked: 'هذا المكتب مربوط بتلغرام مالكه من قبل.',
+      bot_not_configured: 'اسم بوت تلغرام غير مضبوط في إعدادات الخادم.',
     };
     const code = err && (err.code || err.message);
     el.textContent = messages[code] || code || 'error';
@@ -93,6 +95,7 @@
       <div class="row" style="margin-top:10px">
         <button type="button" class="btn ghost sm" data-copy-link>نسخ رابط الجهة</button>
         <button type="button" class="btn ghost sm" data-copy-office>نسخ رابط تطبيق المكتب</button>
+        ${v.telegramLinked ? '' : '<button type="button" class="btn ghost sm" data-act="claim">رابط ربط تلغرام المالك</button>'}
         <button type="button" class="btn ghost sm" data-act="extend">تفعيل 30 يوم بعد مراجعة الدفع</button>
         <button type="button" class="btn ghost sm" data-act="toggle">${v.status === 'suspended' ? 'تفعيل' : 'إيقاف'}</button>
         <button type="button" class="btn danger sm" data-act="delete">حذف الجهة</button>
@@ -249,6 +252,17 @@
         const url = window.location.origin + (view.officeUrl || view.url);
         try { await navigator.clipboard.writeText(url); copyOfficeBtn.textContent = 'نُسخ رابط التطبيق'; }
         catch { prompt('انسخ رابط تطبيق المكتب:', url); }
+      });
+      const claimBtn = row.querySelector('[data-act="claim"]');
+      if (claimBtn) claimBtn.addEventListener('click', async () => {
+        if (!confirm('إنشاء رابط ربط تلغرام جديد لمالك هذه الجهة؟ الرابط السابق (إن وجد) بيبطل. أرسل الرابط لمالك الجهة فقط.')) return;
+        try {
+          const claim = await api('POST', `/api/central/entities/${encodeURIComponent(id)}/telegram-claim`, {});
+          const until = claim.expiresAt ? String(claim.expiresAt).slice(0, 10) : '';
+          claimBtn.textContent = 'نُسخ رابط الربط';
+          try { await navigator.clipboard.writeText(claim.url); }
+          catch { prompt(`رابط ربط مالك «${view.name}» بتلغرام (صالح حتى ${until}) — انسخه وأرسله للمالك فقط:`, claim.url); }
+        } catch (err) { showError(err); }
       });
       const extendBtn = row.querySelector('[data-act="extend"]');
       if (extendBtn) extendBtn.addEventListener('click', async () => {

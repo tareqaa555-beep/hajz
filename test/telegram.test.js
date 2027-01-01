@@ -532,3 +532,83 @@ test('supervisor can link an office to his own Telegram account and open its own
   await handle(cbUpdate(SUPERVISOR, 'sup_open_owner:' + referred.id));
   assert.ok(lastTextTo(SUPERVISOR).includes('الخدمات:'), 'supervisor opens the office owner panel as its owner');
 });
+
+test('telegram claim link binds a pre-created office to its owner on /start', async () => {
+  const CLAIM_OWNER = 555009999;
+  const OTHER = 555008888;
+  const loginRes = await fetch(base + '/api/central/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1' }, body: JSON.stringify({ password: 'central-secret' }) });
+  assert.equal(loginRes.status, 200, 'central login for claim test');
+  const cookie = (loginRes.headers.get('set-cookie') || '').split(';')[0];
+  assert.ok(cookie.startsWith('hajz_central_session='), 'central cookie set');
+  const mk = async (slug, name) => {
+    const r = await fetch(base + '/api/central/entities', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1', Cookie: cookie }, body: JSON.stringify({ name, type: 'dental_clinic', slug, password: 'clinic-pass-123', sample: true }) });
+    const txt = await r.text();
+    assert.equal(r.status, 201, 'entity created: ' + txt.slice(0, 200));
+    return JSON.parse(txt);
+  };
+
+  const created = await mk('claim-clinic-tajribi', 'عيادة الربط التجريبية');
+  assert.equal(created.telegramLinked, false, 'pre-created office starts unlinked');
+  const entity = bySlug('claim-clinic-tajribi');
+  assert.ok(entity && !entity.telegramOwnerId, 'office exists without a Telegram owner');
+
+  // A wrong token changes nothing.
+  await handle(msgUpdate(CLAIM_OWNER, '/start claim_deadbeefdeadbeef'));
+  assert.ok(lastTextTo(CLAIM_OWNER).includes('غير صالح'), 'wrong claim token refused');
+  assert.ok(!entity.telegramOwnerId, 'wrong token does not link');
+
+  // Supervisor generates the claim link from the office detail.
+  await handle(cbUpdate(SUPERVISOR, 'sup_office:' + entity.id));
+  assert.ok(JSON.stringify(mergedTo(SUPERVISOR).slice(-2)).includes('sup_claim:' + entity.id), 'supervisor detail offers owner claim link');
+  await handle(cbUpdate(SUPERVISOR, 'sup_claim:' + entity.id));
+  const supText = lastTextTo(SUPERVISOR);
+  const m = supText.match(/https:\/\/t\.me\/Hajzye_bot\?start=claim_([A-Za-z0-9_-]+)/);
+  assert.ok(m, 'supervisor receives the claim link: ' + supText.slice(0, 200));
+  const token = m[1];
+  assert.ok(entity.telegramClaim && entity.telegramClaim.hash !== token, 'only the claim hash is stored');
+  assert.ok(!JSON.stringify(entity).includes(token), 'plaintext claim token is not stored on the entity');
+
+  // The owner opens the link: the office binds to his Telegram and his panel opens.
+  await handle(msgUpdate(CLAIM_OWNER, '/start claim_' + token));
+  assert.equal(entity.telegramOwnerId, String(CLAIM_OWNER), 'claim link binds the owner Telegram');
+  assert.equal(entity.telegramChatId, String(CLAIM_OWNER), 'claim link binds the owner chat');
+  assert.ok(!entity.telegramClaim, 'claim token is single-use');
+  assert.ok(lastTextTo(CLAIM_OWNER).includes('تم ربط مكتب'), 'claim lands the owner in his panel');
+  assert.ok(JSON.stringify(mergedTo(CLAIM_OWNER)).includes('owner_services'), 'owner keyboard shown after claiming');
+  assert.ok(textsTo(SUPERVISOR).includes('تم ربط مكتب'), 'supervisors notified about the claim');
+
+  // Reusing the consumed link from another account cannot steal the office.
+  await handle(msgUpdate(OTHER, '/start claim_' + token));
+  assert.ok(lastTextTo(OTHER).includes('غير صالح'), 'consumed claim link refused');
+  assert.equal(entity.telegramOwnerId, String(CLAIM_OWNER), 'office stays with the claiming owner');
+
+  // Plain /start afterwards announces the linked office and مكتبي, no re-registration.
+  await handle(msgUpdate(CLAIM_OWNER, '/start'));
+  assert.ok(lastTextTo(CLAIM_OWNER).includes('عندك مكتب مربوط بحسابك'), 'linked owner /start announces the office');
+  assert.ok(JSON.stringify(mergedTo(CLAIM_OWNER).slice(-2)).includes('owner_panel'), 'linked owner /start shows the مكتبي button');
+
+  // Central endpoint refuses an already-linked office.
+  const linked = await fetch(base + `/api/central/entities/${entity.id}/telegram-claim`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1', Cookie: cookie }, body: '{}' });
+  assert.equal(linked.status, 409, 'already-linked office cannot mint a new claim link');
+
+  // Central endpoint mints links for unlinked offices; a newer link supersedes the older one.
+  await mk('claim-clinic-two', 'عيادة الربط الثانية');
+  const entity2 = bySlug('claim-clinic-two');
+  const gen = async () => {
+    const r = await fetch(base + `/api/central/entities/${entity2.id}/telegram-claim`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hajz': '1', Cookie: cookie }, body: '{}' });
+    const txt = await r.text();
+    assert.equal(r.status, 200, 'central claim link minted: ' + txt.slice(0, 200));
+    return JSON.parse(txt);
+  };
+  const first = await gen();
+  const second = await gen();
+  assert.ok(first.url.includes('?start=claim_'), 'central claim url carries the payload');
+  assert.notEqual(first.url, second.url, 'regenerating rotates the claim token');
+  const tok1 = first.url.split('claim_')[1];
+  const tok2 = second.url.split('claim_')[1];
+  await handle(msgUpdate(OTHER, '/start claim_' + tok1));
+  assert.ok(lastTextTo(OTHER).includes('غير صالح'), 'superseded claim link refused');
+  assert.ok(!entity2.telegramOwnerId, 'superseded link does not link');
+  await handle(msgUpdate(OTHER, '/start claim_' + tok2));
+  assert.equal(entity2.telegramOwnerId, String(OTHER), 'fresh central claim link binds its owner');
+});

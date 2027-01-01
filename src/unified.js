@@ -1503,6 +1503,55 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
   // ---------- referral + points (50 points per approved office referral) ----------
   const REFERRAL_POINTS = 50;
   const botUsername = String(o.telegramBotUsername !== undefined ? (o.telegramBotUsername || '') : (process.env.TELEGRAM_BOT_USERNAME || 'Hajzye_bot')).replace(/^@/, '');
+  // ---------- Telegram claim link for pre-created offices ----------
+  // A supervisor-generated, single-use link that binds the office owner's
+  // own Telegram account to an already-existing office (created from the
+  // central panel / outreach list), so /start opens «مكتبي» directly
+  // instead of the new-office registration flow. Only the token hash is
+  // stored, the link is valid for 7 days, and generating a new one
+  // replaces the old. The plaintext token is returned once, to the
+  // supervisor, like office app passwords.
+  const TELEGRAM_CLAIM_DAYS = 7;
+  const hashTelegramClaim = (token) => crypto.createHash('sha256').update(String(token || '')).digest('hex');
+  function createTelegramClaim(entity) {
+    const token = crypto.randomBytes(24).toString('base64url');
+    const expiresAt = new Date(subNowMs() + TELEGRAM_CLAIM_DAYS * 864e5).toISOString();
+    entity.telegramClaim = { hash: hashTelegramClaim(token), expiresAt, createdAt: new Date(subNowMs()).toISOString() };
+    save();
+    return { token, payload: `claim_${token}`, url: botUsername ? `https://t.me/${botUsername}?start=claim_${token}` : '', expiresAt };
+  }
+  function entityByTelegramClaim(token) {
+    const hash = Buffer.from(hashTelegramClaim(token), 'hex');
+    for (const e of db.entities) {
+      const stored = e.telegramClaim && e.telegramClaim.hash;
+      if (!stored) continue;
+      const b = Buffer.from(stored, 'hex');
+      if (b.length === hash.length && crypto.timingSafeEqual(b, hash)) return e;
+    }
+    return null;
+  }
+  async function claimTelegramOffice(update, token) {
+    const user = updateUser(update);
+    const chatId = updateChatId(update);
+    const entity = String(token || '').trim() ? entityByTelegramClaim(token) : null;
+    if (!entity) return botReply(update, 'رابط ربط هذا المكتب غير صالح. اطلب من المشرف رابط ربط جديد.', { replyMarkup: mainKeyboard(user.id) });
+    const expiresMs = Date.parse((entity.telegramClaim && entity.telegramClaim.expiresAt) || '');
+    if (!Number.isFinite(expiresMs) || subNowMs() > expiresMs) {
+      delete entity.telegramClaim; save();
+      return botReply(update, 'انتهى رابط ربط هذا المكتب. اطلب من المشرف رابط ربط جديد.', { replyMarkup: mainKeyboard(user.id) });
+    }
+    if (entity.telegramOwnerId && String(entity.telegramOwnerId) !== String(user.id)) {
+      delete entity.telegramClaim; save();
+      return botReply(update, 'هذا المكتب مربوط بحساب تلغرام آخر. تواصل مع المشرف إذا تحب تغيير الربط.', { replyMarkup: mainKeyboard(user.id) });
+    }
+    entity.telegramOwnerId = String(user.id);
+    entity.telegramChatId = String(chatId || user.id);
+    delete entity.telegramClaim;
+    save();
+    awardReferralForOwner(user.id);
+    notifySupervisors(`تم ربط مكتب «${publicView(entity).name}» بحساب مالكه في تلغرام عبر رابط الربط الخاص.`);
+    return botReply(update, `تم ربط مكتب «${publicView(entity).name}» بحسابك في تلغرام ✅\nافتح لوحتك من زر مكتبي هنا، وتابع حجوزاتك وعدل بياناتك بدون تسجيل من جديد.`, { replyMarkup: ownerKeyboard(entity) });
+  }
   function referralRecord(userId) {
     const id = String(userId || '');
     if (!id) return null;
@@ -2218,6 +2267,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     const me = updateUser(update);
     if (entity.telegramOwnerId && String(entity.telegramOwnerId) === String(me.id)) rows.push([tg.callbackButton('📋 فتح لوحة المكتب كمالك', 'sup_open_owner:' + entity.id)]);
     else rows.push([tg.callbackButton('🔗 اربط هذا المكتب بحسابي كمالك', 'sup_link_self:' + entity.id)]);
+    if (!entity.telegramOwnerId) rows.push([tg.callbackButton('🔗 رابط ربط المالك بتلغرام', 'sup_claim:' + entity.id)]);
     rows.push([tg.callbackButton('المكاتب', 'sup_offices'), tg.callbackButton('لوحة المشرف', 'sup_menu')]);
     return botReply(update, `${v.name}\n${v.typeLabel} · ${v.address || ''}\nالحالة: ${entity.status === 'suspended' ? 'موقوف' : 'مفعّل'} · ${subscriptionText(entity)}\nتلغرام مربوط: ${entity.telegramOwnerId ? 'نعم' : 'لا'}\nرابط تطبيق المكتب: ${officeAbs(entity)}\nصفحة الحجز: ${pageAbs(entity)}`, { replyMarkup: tg.inlineKeyboard(rows) });
   }
@@ -2297,6 +2347,15 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       await notifyOfficeActivated(entity, 'تم ربط مكتب «' + publicView(entity).name + '» بحسابك في تلغرام.');
       return sendOwnerPanel(update, entity);
     }
+    if (data.startsWith('sup_claim:')) {
+      const entity = byId(data.slice('sup_claim:'.length));
+      if (!entity) return botReply(update, 'المكتب غير موجود.');
+      ensureOfficeFields(entity);
+      if (entity.telegramOwnerId) return botReply(update, 'هذا المكتب مربوط بحساب تلغرام من قبل، ما يحتاج رابط ربط جديد.', { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('رجوع للمكتب', 'sup_office:' + entity.id)]]) });
+      const claim = createTelegramClaim(entity);
+      const warn = claim.url ? `\nرابط الربط (أرسله لمالك المكتب فقط، صالح حتى ${shortDate(claim.expiresAt)}):\n${claim.url}` : '\nرابط الربط غير متاح: اسم البوت غير مضبوط في الإعدادات.';
+      return botReply(update, `رابط ربط «${publicView(entity).name}» بتلغرام مالكه جاهز.${warn}\nأول ما يفتحه المالك من تلغرامه، ينربط مكتبه بحسابه ويفتح لوحته من زر مكتبي مباشرة بدون تسجيل من جديد.`, { replyMarkup: tg.inlineKeyboard([[tg.callbackButton('رجوع للمكتب', 'sup_office:' + entity.id)], [tg.callbackButton('المكاتب', 'sup_offices')]]) });
+    }
     if (data.startsWith('sup_open_owner:')) {
       const entity = byId(data.slice('sup_open_owner:'.length));
       if (!entity) return botReply(update, 'المكتب غير موجود.');
@@ -2371,6 +2430,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
       setConv(key, null);
       const payload = raw.split(/\s+/)[1] || '';
       const lower = payload.toLowerCase();
+      if (lower.startsWith('claim_')) return claimTelegramOffice(update, payload.slice('claim_'.length));
       if (lower.startsWith('office_') || lower.startsWith('office-')) return sendOfficeDeepLink(update, payload.slice('office_'.length));
       if (payload && entityByPublicCode(payload)) return sendOfficeDeepLink(update, payload);
       if (payload && recordReferralFromStart(user.id, payload)) return sendMainMenu(update, 'تم تسجيل إحالتك في حجز. إذا اعتمدنا مكتبا سجّل عبر رابطك، تُضاف للمحيل 50 نقطة.');
@@ -2716,6 +2776,16 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     return res.json({ ok: true });
   });
 
+  central.post('/entities/:id/telegram-claim', (req, res) => {
+    const entity = byId(req.params.id);
+    if (!entity) return res.status(404).json({ error: 'not_found' });
+    if (!botUsername) return res.status(503).json({ error: 'bot_not_configured' });
+    ensureOfficeFields(entity);
+    if (entity.telegramOwnerId) return res.status(409).json({ error: 'already_linked' });
+    const claim = createTelegramClaim(entity);
+    return res.json({ ok: true, url: claim.url, expiresAt: claim.expiresAt });
+  });
+
   central.delete('/entities/:id', (req, res) => {
     const entity = byId(req.params.id);
     if (!entity) return res.status(404).json({ error: 'not_found' });
@@ -2745,7 +2815,7 @@ h1{font-size:24px;margin:4px 0 10px;color:#1F333A}
     return res.status(500).json({ error: 'server_error' });
   });
 
-  app.locals.unified = { db, bySlug, byId, appFor, ensureOfficeFields };
+  app.locals.unified = { db, bySlug, byId, appFor, ensureOfficeFields, createTelegramClaim };
   app.locals.telegram = { client: telegramClient, handleUpdate: handleTelegramUpdate, isSupervisor, supervisorIds: [...supervisorIds], enabled: botEnabled() };
   app.locals.flushAll = () => {
     for (const tenantApp of apps.values()) if (tenantApp.locals.store.flushStats) tenantApp.locals.store.flushStats();
